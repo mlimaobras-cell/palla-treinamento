@@ -37,7 +37,8 @@ export type Permissao =
   | "selecao.ver"        // painel de seleção e ficha do candidato
   | "selecao.decidir"    // mudar a situação da candidatura
   | "questionario.editar" // questionários de seleção (novas versões)
-  | "escopo.gerir";      // ampliar o escopo da liderança (obra extra com validade)
+  | "escopo.gerir"       // ampliar o escopo da liderança
+  | "mensagem.editar";   // modelos de mensagem do WhatsApp
 
 const MAPA: Record<Perfil, Permissao[]> = {
   ADMIN: [
@@ -45,10 +46,10 @@ const MAPA: Record<Perfil, Permissao[]> = {
     "matriz.editar", "curso.ver", "curso.editar", "certificado.cancelar", "documento.ver",
     "documento.conferir", "autorizacao.conceder", "liberacao.aprovar", "auditoria.ver",
     "sst.ver", "sst.editar", "admissao.gerir", "prazo.ver", "relato.tratar",
-    "selecao.ver", "selecao.decidir", "questionario.editar", "escopo.gerir",
+    "selecao.ver", "selecao.decidir", "questionario.editar", "escopo.gerir", "mensagem.editar",
   ],
   RH: ["painel.ver", "colaborador.ver", "colaborador.cadastrar", "obra.gerir", "convite.criar", "curso.ver", "documento.ver",
-    "sst.ver", "admissao.gerir", "prazo.ver", "relato.tratar", "selecao.ver", "selecao.decidir", "questionario.editar"],
+    "sst.ver", "admissao.gerir", "prazo.ver", "relato.tratar", "selecao.ver", "selecao.decidir", "questionario.editar", "mensagem.editar"],
   SST: [
     "painel.ver", "colaborador.ver", "convite.criar", "matriz.editar", "curso.ver", "curso.editar",
     "documento.ver", "documento.conferir", "autorizacao.conceder", "liberacao.aprovar", "auditoria.ver",

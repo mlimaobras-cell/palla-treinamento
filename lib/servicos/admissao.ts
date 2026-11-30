@@ -80,7 +80,11 @@ export async function conferirItemAdmissional(ator: Ator, documentoId: string, a
 export async function podeAbrirDocumento(ator: Ator, documentoId: string) {
   const d = await db.query.documentos.findFirst({ where: eq(schema.documentos.id, documentoId), with: { itemAdmissional: true } });
   if (!d) return { d: null, ok: false };
-  if (ator.perfil === "COLABORADOR") return { d, ok: d.colaboradorId === ator.colaboradorId };
+  if (ator.perfil === "COLABORADOR") return { d, ok: !!d.colaboradorId && d.colaboradorId === ator.colaboradorId };
+  // ASO: categoria restrita (RH e SST). A liderança e os demais perfis veem só "apto para a função: sim/não".
+  if (d.tipo === "ASO") return { d, ok: pode(ator, "admissao.gerir") || pode(ator, "sst.editar") };
+  // documento de admissão ainda não contratada: só quem gere a admissão
+  if (!d.colaboradorId) return { d, ok: pode(ator, "admissao.gerir") };
   if (d.tipo === "ADMISSIONAL") return { d, ok: pode(ator, "admissao.gerir") || (pode(ator, "documento.ver") && !d.itemAdmissional?.sensivel) };
   return { d, ok: pode(ator, "documento.ver") };
 }

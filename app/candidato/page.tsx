@@ -74,7 +74,7 @@ export default async function Candidato({ searchParams }: { searchParams: Promis
             {atual.eventos.map((e) => (
               <li key={e.id} className="flex gap-3">
                 <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-palla-azul" />
-                <div><p className="font-medium">{SITUACAO[e.para]?.rotulo ?? e.para}</p><p className="text-xs text-tinta-suave">{fmtDataHora(e.em)}{e.motivo && e.para !== "REPROVADA" ? ` · ${e.motivo}` : ""}</p></div>
+                <div><p className="font-medium">{SITUACAO[e.para]?.rotulo ?? ({ ADMISSAO_INICIADA: "Admissão iniciada", CONTRATADO: "Contratado" } as Record<string, string>)[e.para] ?? e.para}</p><p className="text-xs text-tinta-suave">{fmtDataHora(e.em)}{e.motivo && e.para !== "REPROVADA" ? ` · ${e.motivo}` : ""}</p></div>
               </li>
             ))}
           </ol>

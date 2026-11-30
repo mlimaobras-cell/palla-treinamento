@@ -6,9 +6,15 @@ import { fmtDataHora } from "@/lib/formato";
 import { pode } from "@/lib/permissoes";
 import { exigirEquipe } from "@/lib/sessao";
 import { fichaCandidatura, SITUACAO, transicoesRh } from "@/lib/servicos/selecao";
+import { admissaoDaCandidatura, SITUACAO_ADMISSAO } from "@/lib/servicos/admissoes";
+import { mensagensDoContexto } from "@/lib/servicos/mensagens";
+import { MensagensWhatsapp } from "@/components/mensagens-whatsapp";
+import { LinkBotao } from "@/components/ui";
+import { confirmarMensagemAcao, mensagemCandidatoAcao } from "../../admissoes/acoes";
 import { decidirAcao } from "../acoes";
 
 export const dynamic = "force-dynamic";
+const EXTRA: Record<string, string> = { ADMISSAO_INICIADA: "Admissão iniciada", CONTRATADO: "Contratado" };
 
 export default async function FichaCandidato({ params }: { params: Promise<{ id: string }> }) {
   const a = await exigirEquipe("selecao.ver");
@@ -18,7 +24,7 @@ export default async function FichaCandidato({ params }: { params: Promise<{ id:
   const perguntas = c.versao?.perguntas ?? [];
   const resp = c.respostas ?? {};
   const opcoes = transicoesRh(c.status);
-  const whats = c.pessoa.telefone ? `https://wa.me/55${c.pessoa.telefone.replace(/\D/g, "").replace(/^55/, "")}` : null;
+  const [adm, msgs] = await Promise.all([admissaoDaCandidatura(c.id), mensagensDoContexto("CANDIDATURA", c.id)]);
   return (
     <>
       <TituloPagina titulo={c.pessoa.nome} subtitulo={`${c.funcao?.nome ?? "Função não informada"} · ${c.cidade ?? "—"}/${c.uf ?? ""} · CPF ${mascararCpf(c.pessoa.cpfFinal ?? "")}`}
@@ -27,7 +33,7 @@ export default async function FichaCandidato({ params }: { params: Promise<{ id:
         <div className="space-y-5">
           <Cartao titulo="Dados da candidatura">
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
-              <div><dt className="text-xs uppercase text-tinta-suave">WhatsApp</dt><dd>{c.pessoa.telefone ?? "—"} {whats && <a href={whats} target="_blank" className="ml-1 font-medium text-palla-azul hover:underline">abrir</a>}</dd></div>
+              <div><dt className="text-xs uppercase text-tinta-suave">WhatsApp</dt><dd>{c.pessoa.telefone ?? "—"}</dd></div>
               <div><dt className="text-xs uppercase text-tinta-suave">E-mail</dt><dd>{c.pessoa.email ?? "—"}</dd></div>
               <div className="sm:col-span-2"><dt className="text-xs uppercase text-tinta-suave">Experiência</dt><dd className="whitespace-pre-line">{c.experiencia}</dd></div>
               <div><dt className="text-xs uppercase text-tinta-suave">Disponibilidade</dt><dd>{c.disponibilidade}</dd></div>
@@ -71,12 +77,20 @@ export default async function FichaCandidato({ params }: { params: Promise<{ id:
               </Formulario>
             </Cartao>
           )}
-          {c.status === "APROVADA" && <Aviso tom="sucesso">Aprovado para admissão. A admissão (link, documentos, ASO e contratação) entra na Etapa 2.</Aviso>}
+          {c.status === "APROVADA" && (adm
+            ? <Aviso tom="sucesso">Admissão em andamento: <b>{SITUACAO_ADMISSAO[adm.status].rotulo}</b>. <a href={`/admin/admissoes/${adm.id}`} className="font-semibold underline">Abrir admissão</a></Aviso>
+            : pode(a, "admissao.gerir") && <Cartao titulo="Aprovado para admissão"><LinkBotao href={`/admin/admissoes?candidatura=${c.id}`}>Iniciar admissão</LinkBotao></Cartao>)}
+          {pode(a, "selecao.decidir") && (
+            <Cartao titulo="WhatsApp">
+              <MensagensWhatsapp mensagens={msgs} confirmar={confirmarMensagemAcao} />
+              <Formulario acao={mensagemCandidatoAcao.bind(null, c.id)} rotulo="Preparar mensagem de contato" variante="secundario" className="mt-3">{null}</Formulario>
+            </Cartao>
+          )}
           <Cartao titulo="Histórico">
             <ol className="space-y-3 text-sm">
               {c.eventos.map((e) => (
                 <li key={e.id}>
-                  <p className="font-medium">{e.de ? `${SITUACAO[e.de]?.rotulo ?? e.de} → ` : ""}{SITUACAO[e.para]?.rotulo ?? e.para}</p>
+                  <p className="font-medium">{e.de ? `${SITUACAO[e.de]?.rotulo ?? e.de} → ` : ""}{SITUACAO[e.para]?.rotulo ?? EXTRA[e.para] ?? e.para}</p>
                   <p className="text-xs text-tinta-suave">{fmtDataHora(e.em)} · {e.porNome}</p>
                   {e.motivo && <p className="text-xs">{e.motivo}</p>}
                 </li>

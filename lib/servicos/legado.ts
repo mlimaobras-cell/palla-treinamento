@@ -22,7 +22,7 @@ const semAcento = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLo
 export function funcaoDoCargo(cargo: string | null): string {
   const c = semAcento(cargo ?? "");
   if (c.includes("soldador")) return "SOLDADOR";
-  if (c.includes("munck")) return "OP_MUNCK";
+  if (c.includes("munck") || c.includes("guindauto")) return "OP_GUINDAR";
   if (c.includes("sinaleiro")) return "SINALEIRO";
   if (c.includes("encarregado")) return "ENCARREGADO";
   if (c.includes("supervisor")) return "SUPERVISOR";
@@ -60,9 +60,6 @@ async function obraDoLegado(nome: string | null, cache: Map<string, string | nul
 async function funcaoPorCodigo(codigo: string, cache: Map<string, string>) {
   if (cache.has(codigo)) return cache.get(codigo)!;
   let f = await db.query.funcoes.findFirst({ where: eq(schema.funcoes.codigo, codigo) });
-  if (!f && codigo === "OP_MUNCK") {
-    [f] = await db.insert(schema.funcoes).values({ codigo, nome: "Operador de caminhão munck", descricao: "Motorista operador de guindauto (munck) — NR-11 e NR-12", ordem: 55 }).returning();
-  }
   if (!f) f = await db.query.funcoes.findFirst({ where: eq(schema.funcoes.codigo, "ADMINISTRATIVO") });
   if (!f) throw new Error(`Função ${codigo} não cadastrada.`);
   cache.set(codigo, f.id);

@@ -134,6 +134,20 @@
       "when": 1796053674689,
       "tag": "0018_etapa3_rls_e_mensagens",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796060540098,
+      "tag": "0019_etapa4_documentos_alertas",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796060557949,
+      "tag": "0020_etapa4_categorias_rls",
+      "breakpoints": true
     }
   ]
 }

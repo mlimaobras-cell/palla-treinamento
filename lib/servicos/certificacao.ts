@@ -4,7 +4,7 @@ import type { DadosCertificado } from "@/db/schema";
 import { auditar } from "@/lib/auditoria";
 import { codigoAleatorio, mascararCpf, sha256 } from "@/lib/cripto";
 import { somarMeses } from "@/lib/formato";
-import { exigir, type Ator } from "@/lib/permissoes";
+import { exigir, pode, type Ator } from "@/lib/permissoes";
 import { gerarPdfCertificado } from "@/lib/pdf";
 
 async function carregar(matriculaId: string) {
@@ -100,6 +100,7 @@ function montarDados(m: Awaited<ReturnType<typeof carregar>>, praticaPendente: b
     cpfMascarado: mascararCpf(m.colaborador.cpfFinal),
     cursoCodigo: c.codigo,
     cursoTitulo: c.titulo,
+    cursoVersao: c.versao,
     tipoCurso: c.tipo,
     cargaHoraria: c.cargaHoraria,
     cargaOrigem: c.cargaOrigem,
@@ -137,7 +138,9 @@ export async function aprovarEEmitir(ator: Ator, matriculaId: string, local: str
   ].filter(Boolean) as Date[];
   const dataInicio = new Date(Math.min(...datas.map((d) => +d), +agora));
   const dataConclusao = new Date(Math.max(...datas.map((d) => +d)));
-  const validoAte = m.curso.validadeMeses ? somarMeses(dataConclusao, m.curso.validadeMeses) : null;
+  // data de referência da validade, configurável por curso: conclusão (padrão) ou emissão
+  const refValidade = m.curso.validadeReferencia === "EMISSAO" ? agora : dataConclusao;
+  const validoAte = m.curso.validadeMeses ? somarMeses(refValidade, m.curso.validadeMeses) : null;
   const numero = await proximoNumero("PALLA");
   const codigo = await codigoUnico();
 
@@ -279,4 +282,50 @@ export async function certificadosDoColaborador(colaboradorId: string) {
     where: inArray(schema.certificados.matriculaId, ms.map((m) => m.id)),
     orderBy: desc(schema.certificados.emitidoEm),
   });
+}
+
+// ---------------------------------------------------------------- Via assinada (assinatura manuscrita)
+// Fluxo: emitido (aguardando assinatura) → via assinada anexada (em conferência) → conferida (validado).
+// O PDF assinado fica no módulo de documentos (tipo CERTIFICADO_ASSINADO) e cada nova via é uma versão.
+// Preparado para assinatura eletrônica no futuro: basta outro caminho que grave a via e chame a conferência.
+export const SITUACAO_ASSINATURA: Record<string, { rotulo: string; cor: string }> = {
+  AGUARDANDO_ASSINATURA: { rotulo: "Aguardando assinatura", cor: "amarelo" },
+  EM_CONFERENCIA: { rotulo: "Assinado — em conferência", cor: "azul" },
+  VALIDADO: { rotulo: "Via assinada validada", cor: "verde" },
+};
+
+export async function anexarViaAssinada(ator: Ator, certId: string, partes: { tipo: string; bytes: Buffer }[]) {
+  if (!pode(ator, "turma.gerir") && !pode(ator, "capacitacao.aprovar")) exigir(ator, "capacitacao.aprovar");
+  const c = await db.query.certificados.findFirst({ where: eq(schema.certificados.id, certId), with: { matricula: true } });
+  if (!c || c.tipo !== "INTEGRAL") throw new Error("Certificado não encontrado.");
+  if (c.status !== "VALIDO") throw new Error("Certificado cancelado ou substituído: não recebe via assinada.");
+  const { juntarEmPdf } = await import("@/lib/pdf-fotos");
+  const { salvarArquivo } = await import("./documentos");
+  const caminho = await salvarArquivo(c.matricula.colaboradorId, { nome: "certificado-assinado.pdf", tipo: "application/pdf", bytes: await juntarEmPdf(partes) }, { limite: 15 * 1024 * 1024 });
+  const anteriores = await db.query.documentos.findMany({ where: and(eq(schema.documentos.tipo, "CERTIFICADO_ASSINADO"), eq(schema.documentos.serieId, c.id)) });
+  const [doc] = await db.insert(schema.documentos).values({
+    colaboradorId: c.matricula.colaboradorId, tipo: "CERTIFICADO_ASSINADO", descricao: `Certificado ${c.numero} — via assinada`,
+    titulo: `Certificado ${c.numero}`, serieId: c.id, revisao: String(anteriores.length + 1), arquivoPath: caminho, arquivoNome: `${c.numero}-assinado-v${anteriores.length + 1}.pdf`,
+    enviadoPorId: ator.id, emitidoEm: c.emitidoEm, validoAte: c.validoAte,
+  }).returning();
+  await db.update(schema.certificados).set({ assinaturaSituacao: "EM_CONFERENCIA", assinadoDocumentoId: doc.id, assinaturaMotivo: null }).where(eq(schema.certificados.id, c.id));
+  await auditar(ator, "certificado.via_assinada", "certificado", c.id, { documentoId: doc.id, versao: anteriores.length + 1 });
+  return doc;
+}
+
+/** Conferência da via assinada: por pessoa diferente de quem anexou. Devolver exige motivo. */
+export async function conferirViaAssinada(ator: Ator, certId: string, aprovado: boolean, motivo?: string | null) {
+  if (!pode(ator, "capacitacao.aprovar")) exigir(ator, "documento.conferir");
+  const c = await db.query.certificados.findFirst({ where: eq(schema.certificados.id, certId) });
+  if (!c?.assinadoDocumentoId || c.assinaturaSituacao !== "EM_CONFERENCIA") throw new Error("Não há via assinada aguardando conferência.");
+  const doc = await db.query.documentos.findFirst({ where: eq(schema.documentos.id, c.assinadoDocumentoId) });
+  if (doc?.enviadoPorId === ator.id) throw new Error("A conferência precisa ser feita por outra pessoa (não quem anexou a via).");
+  if (!aprovado && !motivo?.trim()) throw new Error("Informe o que está errado na via assinada.");
+  const agora = new Date();
+  await db.update(schema.documentos).set({ status: aprovado ? "CONFERIDO" : "REJEITADO", conferidoPorId: ator.id, conferidoEm: agora, observacao: aprovado ? null : motivo!.trim() })
+    .where(eq(schema.documentos.id, c.assinadoDocumentoId));
+  await db.update(schema.certificados).set(aprovado
+    ? { assinaturaSituacao: "VALIDADO", assinaturaConferidaPorId: ator.id, assinaturaConferidaEm: agora, assinaturaMotivo: null }
+    : { assinaturaSituacao: "AGUARDANDO_ASSINATURA", assinaturaMotivo: motivo!.trim() }).where(eq(schema.certificados.id, c.id));
+  await auditar(ator, aprovado ? "certificado.via_validada" : "certificado.via_devolvida", "certificado", c.id, { motivo: motivo ?? null });
 }

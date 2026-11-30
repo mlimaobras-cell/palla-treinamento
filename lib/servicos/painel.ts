@@ -2,7 +2,7 @@ import { and, eq, inArray, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { avaliarColaborador, type Semaforo } from "./conformidade";
 
-export type FiltrosPainel = { obra?: string; funcao?: string; empresa?: string; situacao?: string; busca?: string; curso?: string; de?: string; ate?: string };
+export type FiltrosPainel = { obra?: string; funcao?: string; empresa?: string; situacao?: string; busca?: string; curso?: string; de?: string; ate?: string; treino?: string; cadastro?: string };
 
 /** Lista de colaboradores com semáforo calculado (adequado para centenas de registros; em escala maior, materializar). */
 export async function listarColaboradores(f: FiltrosPainel, restringirObras?: string[]) {
@@ -18,12 +18,20 @@ export async function listarColaboradores(f: FiltrosPainel, restringirObras?: st
   });
   const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const busca = f.busca ? norm(f.busca.trim()) : "";
-  const filtrados = busca ? base.filter((c) => norm(c.nome).includes(busca)) : base;
+  const filtrados = (busca ? base.filter((c) => norm(c.nome).includes(busca) || (c.matriculaRh ?? "").toLowerCase().includes(busca)) : base)
+    .filter((c) => !f.cadastro || (f.cadastro === "desligado" ? !!c.desligadoEm : f.cadastro === "afastado" ? !c.desligadoEm && !!c.afastadoDesde : !c.desligadoEm && !c.afastadoDesde));
   const comSemaforo = await Promise.all(filtrados.map(async (c) => {
     const r = await avaliarColaborador(c.id);
     return { ...c, semaforo: r.semaforo as Semaforo, pendencias: r.itens.filter((i) => i.situacao !== "OK"), liberado: !!r.liberacaoAtiva, matriculas: r.colaborador.matriculas };
   }));
-  return f.situacao ? comSemaforo.filter((c) => c.semaforo === f.situacao) : comSemaforo;
+  const agora = Date.now(), em60 = agora + 60 * 86400_000;
+  const treino = (c: (typeof comSemaforo)[number]) => {
+    const ms = c.matriculas.filter((m) => m.status !== "CANCELADA");
+    if (f.treino === "vencido") return ms.some((m) => m.status === "VENCIDO" || (m.validoAte && +m.validoAte < agora));
+    if (f.treino === "a_vencer") return ms.some((m) => m.status === "CAPACITADO" && m.validoAte && +m.validoAte >= agora && +m.validoAte <= em60);
+    return true;
+  };
+  return comSemaforo.filter((c) => (!f.situacao || c.semaforo === f.situacao) && (!f.treino || treino(c)));
 }
 
 export async function indicadores(f: FiltrosPainel, restringirObras?: string[]) {

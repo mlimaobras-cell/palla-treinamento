@@ -37,7 +37,7 @@ export const abrangenciaEnum = pgEnum("abrangencia_pratica", ["PRATICA", "TEORIA
 export const tipoCertificadoEnum = pgEnum("tipo_certificado", ["INTEGRAL", "COMPROVANTE_ETAPA"]);
 export const statusCertificadoEnum = pgEnum("status_certificado", ["VALIDO", "CANCELADO", "SUBSTITUIDO"]);
 export const tipoDocumentoEnum = pgEnum("tipo_documento", [
-  "ASO", "FICHA_EPI", "DOCUMENTO_CONTRATANTE", "CERTIFICADO_EXTERNO", "OUTRO", "ADMISSIONAL",
+  "ASO", "FICHA_EPI", "DOCUMENTO_CONTRATANTE", "CERTIFICADO_EXTERNO", "OUTRO", "ADMISSIONAL", "CENTRAL", "CERTIFICADO_ASSINADO",
 ]);
 export const statusDocumentoEnum = pgEnum("status_documento", ["PENDENTE_CONFERENCIA", "CONFERIDO", "REJEITADO"]);
 export const tipoTentativaEnum = pgEnum("tipo_tentativa", ["DIAGNOSTICA", "FINAL"]);
@@ -226,6 +226,8 @@ export const cursos = pgTable("cursos", {
   ativo: boolean("ativo").default(true).notNull(),
   ordem: integer("ordem").default(0).notNull(),
   responsavelTecnicoId: text("responsavel_tecnico_id").references(() => usuarios.id),
+  // data de referência da validade: CONCLUSAO (padrão) ou EMISSAO
+  validadeReferencia: text("validade_referencia").default("CONCLUSAO").notNull(),
   // Etapa 3: versão do treinamento, carga prática, etapa em que é exigido, atividades que libera, pré-requisitos e fonte normativa
   versao: integer("versao").default(1).notNull(),
   cargaPratica: real("carga_pratica"),
@@ -358,6 +360,7 @@ export type DadosCertificado = {
   cpfMascarado: string;
   cursoCodigo: string;
   cursoTitulo: string;
+  cursoVersao?: number;
   tipoCurso: string;
   cargaHoraria: number | null;
   cargaOrigem: string;
@@ -394,6 +397,12 @@ export const certificados = pgTable("certificados", {
   motivoStatus: text("motivo_status"),
   alteradoEm: data("alterado_em"),
   cienciaTrabalhadorEm: data("ciencia_trabalhador_em"),
+  // via assinada à mão: AGUARDANDO_ASSINATURA → EM_CONFERENCIA → VALIDADO (o PDF assinado fica em documentos, com versões)
+  assinaturaSituacao: text("assinatura_situacao").default("AGUARDANDO_ASSINATURA").notNull(),
+  assinadoDocumentoId: text("assinado_documento_id"),
+  assinaturaConferidaPorId: text("assinatura_conferida_por_id").references(() => usuarios.id),
+  assinaturaConferidaEm: data("assinatura_conferida_em"),
+  assinaturaMotivo: text("assinatura_motivo"),
 });
 
 export const anotacoes = pgTable("anotacoes", {
@@ -427,6 +436,23 @@ export const documentos = pgTable("documentos", {
   enviadoEm: agora("enviado_em"),
   // dossiê admissional: qual item da lista este arquivo atende
   itemAdmissionalId: text("item_admissional_id"),
+  // Central de Documentos (Etapa 4): o mesmo módulo, com categoria, escopo e revisões
+  categoriaId: text("categoria_id"),
+  escopo: text("escopo"), // EMPRESA | UNIDADE | OBRA | COLABORADOR
+  empresaId: text("empresa_id"),
+  unidadeId: text("unidade_id"),
+  obraId: text("obra_id"),
+  titulo: text("titulo"),
+  setor: text("setor"),
+  revisao: text("revisao"),
+  situacaoRevisao: text("situacao_revisao"), // EM_REVISAO | VIGENTE | OBSOLETO | DEVOLVIDA
+  proximaRevisao: data("proxima_revisao"),
+  serieId: text("serie_id"), // agrupa as revisões do mesmo documento
+  anexoDeId: text("anexo_de_id"), // anexo complementar ou versão assinada de outra revisão
+  papelAnexo: text("papel_anexo"), // ANEXO | ASSINADA
+  enviadoPorId: text("enviado_por_id"),
+  aprovadoPorId: text("aprovado_por_id"),
+  aprovadoEm: data("aprovado_em"),
   // ASO: tipo de exame, conclusão e PCMSO de referência (dados digitados a partir do ASO emitido pelo médico)
   asoTipoExame: tipoExameEnum("aso_tipo_exame"),
   asoResultado: resultadoAsoEnum("aso_resultado"),
@@ -923,6 +949,9 @@ export const documentosRel = relations(documentos, ({ one }) => ({
   colaborador: one(colaboradores, { fields: [documentos.colaboradorId], references: [colaboradores.id] }),
   itemAdmissional: one(itensAdmissionais, { fields: [documentos.itemAdmissionalId], references: [itensAdmissionais.id] }),
   admissao: one(admissoes, { fields: [documentos.admissaoId], references: [admissoes.id] }),
+  categoria: one(documentoCategorias, { fields: [documentos.categoriaId], references: [documentoCategorias.id] }),
+  obra: one(obras, { fields: [documentos.obraId], references: [obras.id] }),
+  unidade: one(unidades, { fields: [documentos.unidadeId], references: [unidades.id] }),
   pcmso: one(pcmsos, { fields: [documentos.pcmsoId], references: [pcmsos.id] }),
   conferidoPor: one(usuarios, { fields: [documentos.conferidoPorId], references: [usuarios.id] }),
 }));
@@ -1330,3 +1359,44 @@ export const participacoesRel = relations(participacoes, ({ one }) => ({
 export const reagendamentosRel = relations(reagendamentos, ({ one }) => ({
   matricula: one(matriculas, { fields: [reagendamentos.matriculaId], references: [matriculas.id] }),
 }));
+
+// ---------------------------------------------------------------- Etapa 4: categorias de documento, alertas e configurações
+
+/** Categorias da Central de Documentos: sensibilidade e perfis com acesso definidos pelo administrador. */
+export const documentoCategorias = pgTable("documento_categorias", {
+  id: id(),
+  codigo: text("codigo").notNull().unique(),
+  nome: text("nome").notNull(),
+  sensivel: boolean("sensivel").default(false).notNull(),
+  perfis: jsonb("perfis").$type<string[]>().notNull(),
+  aprovadorDiferente: boolean("aprovador_diferente").default(true).notNull(),
+  ativo: boolean("ativo").default(true).notNull(),
+  ordem: integer("ordem").default(0).notNull(),
+});
+
+/** Alerta de vencimento: um por prazo e janela (30, 15, 7 dias, no dia). Nunca duplica na mesma janela. */
+export const alertas = pgTable("alertas", {
+  id: id(),
+  chave: text("chave").notNull(),
+  janela: integer("janela").notNull(),
+  tipo: text("tipo").notNull(),
+  titulo: text("titulo").notNull(),
+  venceEm: data("vence_em").notNull(),
+  colaboradorId: text("colaborador_id"),
+  obraId: text("obra_id"),
+  href: text("href"),
+  criadoEm: agora("criado_em"),
+  emailEnviadoEm: data("email_enviado_em"),
+  emailPara: text("email_para"),
+  resolvidoEm: data("resolvido_em"),
+  resolvidoPorNome: text("resolvido_por_nome"),
+}, (t) => [uniqueIndex("alerta_unico").on(t.chave, t.janela, t.venceEm)]);
+
+export const configuracoes = pgTable("configuracoes", {
+  chave: text("chave").primaryKey(),
+  valor: jsonb("valor").notNull(),
+  atualizadoEm: agora("atualizado_em"),
+  atualizadoPorNome: text("atualizado_por_nome"),
+});
+
+export const documentoCategoriasRel = relations(documentoCategorias, ({ many }) => ({ documentos: many(documentos) }));

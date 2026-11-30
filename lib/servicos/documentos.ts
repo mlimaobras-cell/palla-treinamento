@@ -55,6 +55,23 @@ export async function salvarArquivo(colaboradorId: string, arquivo: { nome: stri
   return rel;
 }
 
+/**
+ * URL assinada de curta duração (Supabase Storage), gerada no servidor a cada acesso.
+ * Devolve null quando o arquivo não está no Storage (aí o servidor entrega o arquivo direto, depois de checar a permissão).
+ */
+export async function urlAssinada(rel: string, segundos = 60): Promise<string | null> {
+  if (!rel.startsWith("sb/") || !noStorage()) return null;
+  const base = process.env.SUPABASE_URL!.replace(/\/$/, "");
+  const r = await fetch(`${base}/storage/v1/object/sign/${BUCKET}/${rel.slice(3)}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`, apikey: process.env.SUPABASE_SERVICE_ROLE_KEY!, "Content-Type": "application/json" },
+    body: JSON.stringify({ expiresIn: segundos }),
+  });
+  if (!r.ok) return null;
+  const j = (await r.json()) as { signedURL?: string };
+  return j.signedURL ? `${base}/storage/v1${j.signedURL}` : null;
+}
+
 export async function lerArquivo(rel: string) {
   if (rel.startsWith("sb/")) return Buffer.from(await (await storage("GET", rel.slice(3))).arrayBuffer());
   if (noBanco()) {

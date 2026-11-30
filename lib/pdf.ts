@@ -150,7 +150,7 @@ function paginaCertificado(pdf: PDFDocument, b: BaseCertificado, d: DadosCertifi
     texto(p, v, x + larg / 2, yf - 1, f.negrito, 11, NAVY, "centro");
   });
 
-  // assinaturas (registros eletrônicos vinculados a usuários reais; sem imagens de assinatura)
+  // assinaturas manuscritas: o certificado é impresso, assinado e a via assinada é anexada na plataforma
   const ys = 176;
   const blocos: { titulo: string; nome: string; l1: string; l2: string }[] = [];
   if (d.responsavelTecnico) {
@@ -158,11 +158,11 @@ function paginaCertificado(pdf: PDFDocument, b: BaseCertificado, d: DadosCertifi
       titulo: "Responsável técnico",
       nome: d.responsavelTecnico.nome,
       l1: [d.responsavelTecnico.qualificacao, d.responsavelTecnico.registro].filter(Boolean).join(" · "),
-      l2: b.aprovadoEm ? `Aprovado eletronicamente em ${fmtDataHora(b.aprovadoEm)}` : "",
+      l2: b.aprovadoEm ? `Aprovação registrada em ${fmtDataHora(b.aprovadoEm)}` : "",
     });
   }
   const instr = d.instrutores[0];
-  if (instr) blocos.push({ titulo: d.instrutores.length > 1 ? "Instrutores" : "Instrutor", nome: d.instrutores.map((i) => i.nome).join(", "), l1: [instr.qualificacao, instr.registro].filter(Boolean).join(" · "), l2: "Registro de prática na plataforma" });
+  if (instr) blocos.push({ titulo: d.instrutores.length > 1 ? "Instrutores" : "Instrutor", nome: d.instrutores.map((i) => i.nome).join(", "), l1: [instr.qualificacao, instr.registro].filter(Boolean).join(" · "), l2: "" });
   blocos.push({
     titulo: "Trabalhador",
     nome: d.colaboradorNome,
@@ -200,7 +200,7 @@ function paginaConteudo(pdf: PDFDocument, b: BaseCertificado, d: DadosCertificad
   const lw = 110;
   p.drawImage(logo, { x: W - 52 - lw, y: H - 48 - (lw / logo.width) * logo.height, width: lw, height: (lw / logo.width) * logo.height });
   texto(p, "CONTEÚDO PROGRAMÁTICO E REGISTROS", 52, H - 66, f.negrito, 15, NAVY);
-  texto(p, `${d.cursoCodigo} · ${d.cursoTitulo} · Certificado nº ${b.numero}`, 52, H - 82, f.normal, 9, CINZA);
+  texto(p, `${d.cursoCodigo}${d.cursoVersao ? ` (versão ${d.cursoVersao})` : ""} · ${d.cursoTitulo} · Certificado nº ${b.numero}`, 52, H - 82, f.normal, 9, CINZA);
   p.drawRectangle({ x: 52, y: H - 92, width: 60, height: 2, color: VERMELHO });
 
   // conteúdo em 2 colunas
@@ -237,7 +237,7 @@ function paginaConteudo(pdf: PDFDocument, b: BaseCertificado, d: DadosCertificad
     const fim = paragrafo(p, v, 190, yt, W - 52 - 190, f.normal, 8.5, 11, TEXTO);
     yt = Math.min(yt - 14, fim - 3);
   }
-  texto(p, "Documento elaborado para atender ao item 1.7.1.1 da NR-1. As assinaturas correspondem a aprovações eletrônicas registradas com login individual e trilha de auditoria.", 52, 44, f.italico, 7.5, CINZA);
+  texto(p, "Documento elaborado para atender ao item 1.7.1.1 da NR-1. Vale com as assinaturas manuscritas; a via assinada fica arquivada na plataforma e a situação pode ser conferida pelo QR.", 52, 44, f.italico, 7.5, CINZA);
   carimboStatus(p, b, f);
 }
 
@@ -254,7 +254,7 @@ function paginaComprovante(pdf: PDFDocument, b: BaseCertificado, d: DadosCertifi
 
   const linhas: [string, string][] = [
     ["Participante", `${d.colaboradorNome} (CPF ${d.cpfMascarado})`],
-    ["Treinamento", `${d.cursoCodigo} · ${d.cursoTitulo}`],
+    ["Treinamento", `${d.cursoCodigo}${d.cursoVersao ? ` v${d.cursoVersao}` : ""} · ${d.cursoTitulo}`],
     ["Fundamentação", d.normaVersao && d.normaVersao !== "—" ? `${d.normaReferencia} (${d.normaVersao})` : d.normaReferencia],
     ["Etapa concluída", `Teoria a distância, de ${fmtData(b.dataInicio)} a ${fmtData(b.dataConclusao)}`],
     ["Avaliação teórica", d.notaAvaliacao != null ? `${d.notaAvaliacao}% de aproveitamento` : "—"],

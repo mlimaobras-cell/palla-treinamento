@@ -7,6 +7,10 @@ import { fmtData } from "@/lib/formato";
 import { exigirEquipe } from "@/lib/sessao";
 import { listarPrazos, TIPO_ROTULO } from "@/lib/servicos/prazos";
 import { concluirPrazoAcao, criarPrazoAcao } from "../sst/acoes";
+import { alertasAbertos, janelasAlerta } from "@/lib/servicos/alertas";
+import { emailConfigurado } from "@/lib/email";
+import { pode } from "@/lib/permissoes";
+import { avisarAlertaAcao, janelasAcao, resolverAlertaAcao, rodarAlertasAcao } from "./acoes";
 
 export const metadata = { title: "Prazos e alertas" };
 
@@ -23,10 +27,38 @@ export default async function Prazos({ searchParams }: { searchParams: Promise<{
     db.query.colaboradores.findMany({ columns: { id: true, nome: true }, orderBy: (c, { asc }) => asc(c.nome) }),
   ]);
   const filtrada = sp.tipo ? lista.filter((p) => p.tipo === sp.tipo) : lista;
+  const [alertas, janelas] = await Promise.all([alertasAbertos(a), janelasAlerta()]);
+  const hoje = new Date();
 
   return (
     <>
       <TituloPagina titulo="Prazos e alertas" subtitulo="Exames periódicos, reciclagens, documentos com validade, experiência, revisão do PGR, relatório do PCMSO e plano de ação." />
+      <Cartao titulo={`Alertas abertos (${alertas.length})`} className="mb-5"
+        acao={<span className="text-xs text-tinta-suave">Janelas: {janelas.join(", ")} dias · e-mail {emailConfigurado() ? "ligado" : "não configurado"}</span>}>
+        {alertas.length === 0 ? <Vazio>Nenhum alerta aberto. A rotina diária cria os alertas nas janelas configuradas.</Vazio> : (
+          <ul className="divide-y divide-linha text-sm">
+            {alertas.map((al) => (
+              <li key={al.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <span>
+                  <Selo cor={al.venceEm < hoje ? "vermelho" : al.janela <= 7 ? "amarelo" : "azul"}>{al.venceEm < hoje ? "vencido" : al.janela === 0 ? "hoje" : `≤ ${al.janela} dias`}</Selo>{" "}
+                  {al.href ? <Link href={al.href} className="font-medium hover:underline">{al.titulo}</Link> : <span className="font-medium">{al.titulo}</span>}
+                  <span className="block text-xs text-tinta-suave">vence {fmtData(al.venceEm)} · alerta de {fmtData(al.criadoEm)}{al.emailEnviadoEm ? ` · e-mail enviado para ${al.emailPara}` : ""}</span>
+                </span>
+                <span className="flex gap-2">
+                  {al.colaboradorId && pode(a, "colaborador.cadastrar") && <Formulario acao={avisarAlertaAcao.bind(null, al.id)} rotulo="Avisar no WhatsApp" variante="secundario" className="">{null}</Formulario>}
+                  <Formulario acao={resolverAlertaAcao.bind(null, al.id)} rotulo="Resolvido" variante="secundario" className="">{null}</Formulario>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {a.perfil === "ADMIN" && (
+          <div className="mt-4 flex flex-wrap items-end gap-4 border-t border-linha pt-4">
+            <Formulario acao={janelasAcao} rotulo="Salvar janelas" variante="secundario" className="flex items-end gap-2"><Campo rotulo="Janelas (dias antes; 0 = no dia)"><Entrada name="janelas" defaultValue={janelas.join(", ")} /></Campo></Formulario>
+            <Formulario acao={rodarAlertasAcao} rotulo="Rodar a rotina agora" variante="secundario" className="">{null}</Formulario>
+          </div>
+        )}
+      </Cartao>
       <form className="mb-5 flex flex-wrap gap-2 rounded-xl border border-linha bg-white p-3">
         <Selecao name="janela" defaultValue={String(janela)} className="w-auto" aria-label="Janela"><option value="15">Próximos 15 dias</option><option value="30">30 dias</option><option value="60">60 dias</option><option value="90">90 dias</option><option value="365">12 meses</option></Selecao>
         <Selecao name="tipo" defaultValue={sp.tipo ?? ""} className="w-auto" aria-label="Tipo"><option value="">Todos os tipos</option>{Object.entries(TIPO_ROTULO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Selecao>

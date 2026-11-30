@@ -6,7 +6,7 @@ import { exigir, type Ator } from "@/lib/permissoes";
 
 export type Prazo = {
   chave: string;
-  tipo: "ASO" | "CERTIFICADO" | "DOCUMENTO" | "EXPERIENCIA" | "PGR" | "PCMSO" | "PLANO_ACAO" | "MANUAL";
+  tipo: "ASO" | "CERTIFICADO" | "DOCUMENTO" | "EXPERIENCIA" | "PGR" | "PCMSO" | "PLANO_ACAO" | "MANUAL" | "CENTRAL";
   titulo: string;
   venceEm: Date;
   dias: number; // negativo = vencido
@@ -21,7 +21,7 @@ export type Prazo = {
 const DIA = 86400_000;
 const TIPO_ROTULO: Record<Prazo["tipo"], string> = {
   ASO: "Exame ocupacional", CERTIFICADO: "Treinamento", DOCUMENTO: "Documento", EXPERIENCIA: "Contrato de experiência",
-  PGR: "Revisão do PGR", PCMSO: "Relatório anual do PCMSO", PLANO_ACAO: "Plano de ação", MANUAL: "Prazo cadastrado",
+  PGR: "Revisão do PGR", PCMSO: "Relatório anual do PCMSO", PLANO_ACAO: "Plano de ação", MANUAL: "Prazo cadastrado", CENTRAL: "Documento da Palla",
 };
 export { TIPO_ROTULO };
 
@@ -43,7 +43,7 @@ export async function listarPrazos(opcoes: { hoje?: Date; janelaDias?: number; o
     if (asos[0]?.validoAte) add({ ...base, chave: `aso-${asos[0].id}`, tipo: "ASO", titulo: `Próximo exame periódico — ${c.nome}`, venceEm: asos[0].validoAte, origem: "Data registrada na conferência do ASO, conforme o PCMSO" });
     // outros documentos com validade (o mais recente de cada item)
     const vistos = new Set<string>();
-    for (const d of c.documentos.filter((d) => d.tipo !== "ASO" && d.validoAte && d.status !== "REJEITADO").sort((a, b) => +b.enviadoEm - +a.enviadoEm)) {
+    for (const d of c.documentos.filter((d) => d.tipo !== "ASO" && d.tipo !== "CENTRAL" && d.tipo !== "CERTIFICADO_ASSINADO" && d.validoAte && d.status !== "REJEITADO").sort((a, b) => +b.enviadoEm - +a.enviadoEm)) {
       const k = d.itemAdmissionalId ?? `${d.tipo}-${d.descricao}`;
       if (vistos.has(k)) continue;
       vistos.add(k);
@@ -76,6 +76,16 @@ export async function listarPrazos(opcoes: { hoje?: Date; janelaDias?: number; o
     for (const p of await db.query.pcmsos.findMany({ where: eq(schema.pcmsos.status, "APROVADO") })) {
       if (opcoes.obraId && p.obraId !== opcoes.obraId) continue;
       if (p.proximoRelatorioAnual) add({ chave: `pcmso-${p.id}`, tipo: "PCMSO", titulo: `Relatório analítico anual — ${p.titulo}`, venceEm: p.proximoRelatorioAnual, origem: "Relatório analítico anual (NR-7)", obraId: p.obraId, href: `/admin/sst/pcmso` });
+    }
+  }
+  // Central de Documentos: vencimento e próxima revisão da versão vigente (campos distintos)
+  if (!opcoes.colaboradorId) {
+    const centrais = await db.query.documentos.findMany({ where: and(eq(schema.documentos.tipo, "CENTRAL"), eq(schema.documentos.situacaoRevisao, "VIGENTE")), with: { categoria: true } });
+    for (const d of centrais) {
+      if (opcoes.obraId && d.obraId !== opcoes.obraId) continue;
+      const base = { obraId: d.obraId, href: `/admin/documentos/${d.serieId}` };
+      if (d.validoAte) add({ ...base, chave: `cen-v-${d.id}`, tipo: "CENTRAL", titulo: `Vencimento — ${d.titulo} (rev. ${d.revisao})`, venceEm: d.validoAte, origem: `Vencimento informado no documento (${d.categoria?.codigo ?? ""})` });
+      if (d.proximaRevisao) add({ ...base, chave: `cen-r-${d.id}`, tipo: "CENTRAL", titulo: `Próxima revisão — ${d.titulo} (rev. ${d.revisao})`, venceEm: d.proximaRevisao, origem: "Próxima revisão informada no documento" });
     }
   }
   const manuais = await db.query.prazos.findMany({ where: isNull(schema.prazos.concluidoEm), with: { colaborador: true } });

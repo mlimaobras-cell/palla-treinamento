@@ -16,6 +16,7 @@
     "test:etapa1": "tsx scripts/teste-etapa1.ts",
     "test:etapa2": "tsx scripts/teste-etapa2.ts",
     "test:etapa3": "tsx scripts/teste-etapa3.ts",
+    "test:etapa4": "tsx scripts/teste-etapa4.ts",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

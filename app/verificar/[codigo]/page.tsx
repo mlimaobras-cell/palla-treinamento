@@ -50,6 +50,7 @@ export default async function Resultado({ params }: { params: Promise<{ codigo: 
                 ["Empresa emissora", d.empresa.nome],
                 ["Referência", d.normaReferencia],
                 ["Emitido em", fmtData(c.emitidoEm)],
+                ...(c.tipo === "INTEGRAL" ? [["Via assinada", c.assinaturaSituacao === "VALIDADO" ? `assinada e conferida em ${fmtData(c.assinaturaConferidaEm)}` : c.assinaturaSituacao === "EM_CONFERENCIA" ? "assinada, em conferência" : "aguardando assinatura"]] : []),
               ].map(([k, v]) => (
                 <div key={k}><dt className="text-xs uppercase tracking-wide text-tinta-suave">{k}</dt><dd className="mt-0.5 font-medium">{v}</dd></div>
               ))}

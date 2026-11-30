@@ -1,5 +1,5 @@
 -- ETAPA 4 — script para o banco de PRODUÇÃO (schema treinamento).
--- NÃO APLICADO. Aplicar somente com autorização explícita do responsável.
+-- Aplicado em produção em 30/11/2026 com autorização do responsável (migração etapa_4_documentos_alertas).
 -- Conteúdo: 0019 (Central de Documentos no mesmo módulo de documentos, via assinada do certificado, alertas, configurações)
 -- e 0020 (9 categorias iniciais, janelas de alerta 30/15/7/0, 2 modelos de mensagem, índices e RLS).
 SET search_path TO treinamento;

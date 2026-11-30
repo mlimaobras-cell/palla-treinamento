@@ -1,6 +1,6 @@
 # Etapa 4 — Certificados, Central de Documentos, alertas, carteirinha e portal da liderança
 
-Status: implementada e testada no ambiente local. **Não publicada e sem migração em produção** (aguardando autorização).
+Status: implementada e testada; migração aplicada no banco de produção em 30/11/2026 (com autorização).
 
 ## O que entrou
 
@@ -28,7 +28,7 @@ npm run test:etapa1 && npm run test:etapa2 && npm run test:etapa3 && npm run tes
 npm run lint && npm run build
 ```
 
-## Produção (pendente de autorização)
+## Produção
 
 - Script único: `db/producao/etapa-4.sql` (0019 e 0020). Só acrescenta tabelas, colunas e categorias; os certificados existentes ficam "aguardando assinatura".
 - **Configuração externa (Netlify):** `ROTINA_SECRET` (obrigatória para a rotina diária). Opcional: `RESEND_API_KEY` e `EMAIL_REMETENTE` para os e-mails; sem elas os alertas ficam só no painel.

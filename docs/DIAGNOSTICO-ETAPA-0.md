@@ -186,3 +186,21 @@ Data: 30/11/2026 · Base: `main@1e00ba0` (Portal Grupo Palla publicado em 29/11/
 - **Depende de você:** as 9 decisões da seção 6 e a aprovação da ordem da seção 7.
 - **Migrações pendentes para produção:** nenhuma nova. (A 0011 foi aplicada em 29/11 com sua autorização.)
 - **Documentação:** especificação e diagnóstico em `docs/`.
+
+---
+
+## 9. Respostas às decisões (30/11/2026)
+
+Sistema em fase piloto, só com testes.
+
+| # | Decisão | Resposta |
+|---|---|---|
+| 1 | Acesso de candidatos | Login com CPF e senha simples |
+| 2 | Retenção de candidatos | A avaliar; configurável, sem exclusão automática no piloto |
+| 3 | Responsável técnico e instrutor | Mário, para teste; manter cadastro de novos instrutores e signatários |
+| 4 | Assinatura | Manuscrita: certificado impresso, assinado e anexado escaneado |
+| 5 | Automação do cronograma | Pendente (recomendação: sugestão automática + ajuste manual) |
+| 6 | API do WhatsApp | Pendente (recomendação: botão que abre o WhatsApp, sem API paga) |
+| 7 | Segurança | Aprovado: acesso só pela plataforma; criação de acesso por e-mail para pessoas autorizadas |
+| 8 | Numeração | Aprovado: continuar a sequência |
+| 9 | Plano do Supabase | Gratuito nos testes; avaliar o pago depois |

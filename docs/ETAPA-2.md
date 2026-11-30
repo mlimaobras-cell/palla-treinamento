@@ -1,6 +1,6 @@
 # Etapa 2 — WhatsApp, admissão, ASO e contratação
 
-Status: implementada e testada no ambiente local. **Não publicada e sem migração em produção** (aguardando autorização).
+Status: implementada e testada; migração aplicada no banco de produção em 30/11/2026 (com autorização).
 
 ## O que entrou
 
@@ -33,7 +33,7 @@ npm run lint && npm run build
 ```
 Passo a passo pela tela: *Seleção* → candidatura aprovada → **Iniciar admissão** → abrir no WhatsApp e "Já enviei" → no celular, abrir o link, aceitar o aviso e enviar fotos → *Admissões* → conferir (aprovar ou pedir correção) → agendar exame → registrar ASO → **Confirmar contratação**.
 
-## Produção (pendente de autorização)
+## Produção
 
 Script único: `db/producao/etapa-2.sql` (migrações 0014, 0015 e 0016 adaptadas ao schema `treinamento`: 6 tabelas novas com RLS, 5 modelos de mensagem, colunas novas em `documentos`, `colaboradores` e `itens_admissionais`). Nenhuma variável de ambiente nova; `APP_URL` precisa estar certo, porque é o endereço que vai no link.
 

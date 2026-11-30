@@ -1,5 +1,5 @@
 -- ETAPA 2 — script para o banco de PRODUÇÃO (schema treinamento).
--- NÃO APLICADO. Aplicar somente com autorização explícita do responsável.
+-- Aplicado em produção em 30/11/2026 com autorização do responsável (migração etapa_2_admissao).
 -- Conteúdo: 0014 (admissão, links, exames, mensagens), 0015 (modelos de mensagem + RLS), 0016 (aceite do aviso e token cifrado).
 SET search_path TO treinamento;
 

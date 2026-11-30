@@ -12,8 +12,12 @@ const data = (nome: string) => timestamp(nome, { withTimezone: true });
 // ---------------------------------------------------------------- Enums
 
 export const perfilEnum = pgEnum("perfil", [
-  "ADMIN", "RH", "SST", "INSTRUTOR", "RESPONSAVEL_TECNICO", "GESTOR_OBRA", "COLABORADOR",
+  "ADMIN", "RH", "SST", "INSTRUTOR", "RESPONSAVEL_TECNICO", "GESTOR_OBRA", "COLABORADOR", "DIRECAO", "CANDIDATO",
 ]);
+export const statusCandidaturaEnum = pgEnum("status_candidatura", [
+  "RASCUNHO", "ENVIADA", "EM_AVALIACAO", "APROVADA", "REPROVADA", "BANCO_TALENTOS", "DESISTENTE",
+]);
+export const statusObraEnum = pgEnum("status_obra", ["PLANEJADA", "EM_ANDAMENTO", "CONCLUIDA", "SUSPENSA"]);
 export const tipoCursoEnum = pgEnum("tipo_curso", ["LEGAL", "INTERNO", "INTERNO_COMPLEMENTAR"]);
 export const origemEnum = pgEnum("origem_parametro", ["LEGAL", "EMPREGADOR", "A_VALIDAR"]);
 export const modalidadeEnum = pgEnum("modalidade", ["EAD", "SEMIPRESENCIAL", "PRESENCIAL"]);
@@ -50,9 +54,11 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () =>
 export const usuarios = pgTable("usuarios", {
   id: id(),
   nome: text("nome").notNull(),
-  email: text("email").notNull().unique(),
+  // sem e-mail: colaborador ou candidato que entra só com CPF (o CPF fica em pessoas)
+  email: text("email").unique(),
   senhaHash: text("senha_hash").notNull(),
   perfil: perfilEnum("perfil").notNull(),
+  pessoaId: text("pessoa_id"),
   ativo: boolean("ativo").default(true).notNull(),
   qualificacao: text("qualificacao"),
   registroProfissional: text("registro_profissional"),
@@ -83,6 +89,12 @@ export const obras = pgTable("obras", {
   exigenciasExtras: text("exigencias_extras"),
   textoIntegracao: text("texto_integracao"),
   ativa: boolean("ativa").default(true).notNull(),
+  unidadeId: text("unidade_id"),
+  cidade: text("cidade"),
+  uf: text("uf"),
+  status: statusObraEnum("status").default("EM_ANDAMENTO").notNull(),
+  inicio: data("inicio"),
+  fim: data("fim"),
   criadaEm: agora("criada_em"),
 });
 
@@ -117,6 +129,12 @@ export const colaboradores = pgTable("colaboradores", {
   cargo: text("cargo"),
   // origem do cadastro: CONVITE (o próprio colaborador), EQUIPE, PALLA_CERTIFICADOS (migrado do sistema anterior)
   origem: text("origem").default("CONVITE").notNull(),
+  // pessoa única por CPF (o colaborador é o vínculo; a recontratação cria outro vínculo da mesma pessoa)
+  pessoaId: text("pessoa_id"),
+  matriculaRh: text("matricula_rh"),
+  desligadoEm: data("desligado_em"),
+  // token do crachá emitido pelo sistema anterior (QR impresso: /cracha/<token>)
+  crachaLegadoToken: text("cracha_legado_token").unique(),
   criadoEm: agora("criado_em"),
   dadoFicticio: boolean("dado_ficticio").default(false).notNull(),
 });
@@ -795,19 +813,25 @@ export const auditoria = pgTable("auditoria", {
 
 // ---------------------------------------------------------------- Relações (API de consulta)
 
-export const usuariosRel = relations(usuarios, ({ one }) => ({
+export const usuariosRel = relations(usuarios, ({ one, many }) => ({
   colaborador: one(colaboradores, { fields: [usuarios.colaboradorId], references: [colaboradores.id] }),
+  pessoa: one(pessoas, { fields: [usuarios.pessoaId], references: [pessoas.id] }),
+  escopos: many(usuarioEscopos),
 }));
 export const obrasRel = relations(obras, ({ one, many }) => ({
   contratante: one(contratantes, { fields: [obras.contratanteId], references: [contratantes.id] }),
+  unidade: one(unidades, { fields: [obras.unidadeId], references: [unidades.id] }),
+  equipes: many(equipes),
   gestor: one(usuarios, { fields: [obras.gestorId], references: [usuarios.id] }),
   colaboradores: many(colaboradores),
 }));
 export const contratantesRel = relations(contratantes, ({ many }) => ({ obras: many(obras) }));
 export const funcoesRel = relations(funcoes, ({ many }) => ({ matriz: many(matrizFuncao), colaboradores: many(colaboradores) }));
-export const empresasRel = relations(empresas, ({ many }) => ({ colaboradores: many(colaboradores) }));
+export const empresasRel = relations(empresas, ({ many }) => ({ colaboradores: many(colaboradores), unidades: many(unidades) }));
 export const colaboradoresRel = relations(colaboradores, ({ one, many }) => ({
   empresa: one(empresas, { fields: [colaboradores.empresaId], references: [empresas.id] }),
+  pessoa: one(pessoas, { fields: [colaboradores.pessoaId], references: [pessoas.id] }),
+  alocacoes: many(alocacoes),
   funcao: one(funcoes, { fields: [colaboradores.funcaoId], references: [funcoes.id] }),
   obra: one(obras, { fields: [colaboradores.obraId], references: [obras.id] }),
   matriculas: many(matriculas),
@@ -943,3 +967,161 @@ export const presencasDdsRel = relations(presencasDds, ({ one }) => ({
   colaborador: one(colaboradores, { fields: [presencasDds.colaboradorId], references: [colaboradores.id] }),
 }));
 export const indicadoresMensaisRel = relations(indicadoresMensais, ({ one }) => ({ obra: one(obras, { fields: [indicadoresMensais.obraId], references: [obras.id] }) }));
+
+// ───────────────────────── Etapa 1: base unificada ─────────────────────────
+
+/** Pessoa: um cadastro por CPF. Candidaturas e vínculos (colaboradores) apontam para ela. */
+export const pessoas = pgTable("pessoas", {
+  id: id(),
+  nome: text("nome").notNull(),
+  cpfCifrado: text("cpf_cifrado"),
+  cpfHash: text("cpf_hash").unique(),
+  cpfFinal: text("cpf_final"),
+  telefone: text("telefone"),
+  email: text("email"),
+  cidade: text("cidade"),
+  uf: text("uf"),
+  dataNascimento: data("data_nascimento"),
+  anonimizadaEm: data("anonimizada_em"),
+  criadoEm: agora("criado_em"),
+});
+
+export const unidades = pgTable("unidades", {
+  id: id(),
+  empresaId: text("empresa_id").notNull().references(() => empresas.id),
+  nome: text("nome").notNull(),
+  cidade: text("cidade"),
+  uf: text("uf"),
+  ativa: boolean("ativa").default(true).notNull(),
+  criadaEm: agora("criada_em"),
+});
+
+export const equipes = pgTable("equipes", {
+  id: id(),
+  obraId: text("obra_id").notNull().references(() => obras.id),
+  nome: text("nome").notNull(),
+  liderId: text("lider_id").references(() => usuarios.id),
+  ativa: boolean("ativa").default(true).notNull(),
+  criadaEm: agora("criada_em"),
+});
+
+/** Alocação do colaborador numa obra/equipe. A vigente (fim nulo) define a obra atual e o acesso da liderança. */
+export const alocacoes = pgTable("alocacoes", {
+  id: id(),
+  colaboradorId: text("colaborador_id").notNull().references(() => colaboradores.id),
+  obraId: text("obra_id").notNull().references(() => obras.id),
+  equipeId: text("equipe_id").references(() => equipes.id),
+  funcaoId: text("funcao_id").notNull().references(() => funcoes.id),
+  liderId: text("lider_id").references(() => usuarios.id),
+  inicio: data("inicio").notNull(),
+  fim: data("fim"),
+  motivo: text("motivo"),
+  criadoPorId: text("criado_por_id"),
+  criadoEm: agora("criado_em"),
+}, (t) => [index("alocacao_colab").on(t.colaboradorId), index("alocacao_obra").on(t.obraId)]);
+
+/** Ampliação de escopo da liderança (ex.: ver outra obra), com validade e quem autorizou. */
+export const usuarioEscopos = pgTable("usuario_escopos", {
+  id: id(),
+  usuarioId: text("usuario_id").notNull().references(() => usuarios.id),
+  tipo: text("tipo").notNull(), // OBRA
+  referenciaId: text("referencia_id").notNull(),
+  validoAte: data("valido_ate"),
+  motivo: text("motivo").notNull(),
+  autorizadoPorId: text("autorizado_por_id").notNull(),
+  revogadoEm: data("revogado_em"),
+  criadoEm: agora("criado_em"),
+});
+
+export type Pergunta = {
+  id: string; texto: string; tipo: "UNICA" | "MULTIPLA" | "SIM_NAO" | "TEXTO";
+  obrigatoria: boolean; peso: number;
+  opcoes: { id: string; texto: string; pontos: number; elimina: boolean }[];
+};
+
+/** Questionário de seleção por função. O conteúdo fica nas versões; a versão publicada não muda mais. */
+export const questionarios = pgTable("questionarios", {
+  id: id(),
+  funcaoId: text("funcao_id").references(() => funcoes.id),
+  titulo: text("titulo").notNull(),
+  exemplo: boolean("exemplo").default(false).notNull(),
+  ativo: boolean("ativo").default(true).notNull(),
+  criadoEm: agora("criado_em"),
+});
+
+export const questionarioVersoes = pgTable("questionario_versoes", {
+  id: id(),
+  questionarioId: text("questionario_id").notNull().references(() => questionarios.id),
+  numero: integer("numero").notNull(),
+  status: text("status").default("RASCUNHO").notNull(), // RASCUNHO | PUBLICADA | ARQUIVADA
+  instrucoes: text("instrucoes"),
+  perguntas: jsonb("perguntas").$type<Pergunta[]>().notNull(),
+  publicadaEm: data("publicada_em"),
+  publicadaPorNome: text("publicada_por_nome"),
+  criadoEm: agora("criado_em"),
+}, (t) => [uniqueIndex("questionario_versao_num").on(t.questionarioId, t.numero)]);
+
+export const candidaturas = pgTable("candidaturas", {
+  id: id(),
+  pessoaId: text("pessoa_id").notNull().references(() => pessoas.id),
+  funcaoId: text("funcao_id").references(() => funcoes.id),
+  status: statusCandidaturaEnum("status").default("RASCUNHO").notNull(),
+  cidade: text("cidade"),
+  uf: text("uf"),
+  experiencia: text("experiencia"),
+  disponibilidade: text("disponibilidade"),
+  qualificacoes: text("qualificacoes"),
+  questionarioVersaoId: text("questionario_versao_id").references(() => questionarioVersoes.id),
+  respostas: jsonb("respostas").$type<Record<string, string | string[]>>(),
+  nota: real("nota"),
+  eliminatoria: boolean("eliminatoria").default(false).notNull(),
+  avisoPrivacidadeVersao: text("aviso_privacidade_versao"),
+  avisoAceitoEm: data("aviso_aceito_em"),
+  enviadaEm: data("enviada_em"),
+  origem: text("origem").default("PORTAL").notNull(),
+  criadoEm: agora("criado_em"),
+  atualizadoEm: agora("atualizado_em"),
+}, (t) => [index("candidatura_pessoa").on(t.pessoaId), index("candidatura_status").on(t.status)]);
+
+/** Histórico de situações da candidatura: quem mudou, quando e por quê. */
+export const candidaturaEventos = pgTable("candidatura_eventos", {
+  id: id(),
+  candidaturaId: text("candidatura_id").notNull().references(() => candidaturas.id),
+  de: text("de"),
+  para: text("para").notNull(),
+  porNome: text("por_nome").notNull(),
+  porUsuarioId: text("por_usuario_id"),
+  motivo: text("motivo"),
+  em: agora("em"),
+});
+
+export const pessoasRel = relations(pessoas, ({ many }) => ({ candidaturas: many(candidaturas), vinculos: many(colaboradores) }));
+export const unidadesRel = relations(unidades, ({ one, many }) => ({ empresa: one(empresas, { fields: [unidades.empresaId], references: [empresas.id] }), obras: many(obras) }));
+export const equipesRel = relations(equipes, ({ one }) => ({
+  obra: one(obras, { fields: [equipes.obraId], references: [obras.id] }),
+  lider: one(usuarios, { fields: [equipes.liderId], references: [usuarios.id] }),
+}));
+export const alocacoesRel = relations(alocacoes, ({ one }) => ({
+  colaborador: one(colaboradores, { fields: [alocacoes.colaboradorId], references: [colaboradores.id] }),
+  obra: one(obras, { fields: [alocacoes.obraId], references: [obras.id] }),
+  equipe: one(equipes, { fields: [alocacoes.equipeId], references: [equipes.id] }),
+  funcao: one(funcoes, { fields: [alocacoes.funcaoId], references: [funcoes.id] }),
+  lider: one(usuarios, { fields: [alocacoes.liderId], references: [usuarios.id] }),
+}));
+export const usuarioEscoposRel = relations(usuarioEscopos, ({ one }) => ({ usuario: one(usuarios, { fields: [usuarioEscopos.usuarioId], references: [usuarios.id] }) }));
+export const questionariosRel = relations(questionarios, ({ one, many }) => ({
+  funcao: one(funcoes, { fields: [questionarios.funcaoId], references: [funcoes.id] }),
+  versoes: many(questionarioVersoes),
+}));
+export const questionarioVersoesRel = relations(questionarioVersoes, ({ one }) => ({
+  questionario: one(questionarios, { fields: [questionarioVersoes.questionarioId], references: [questionarios.id] }),
+}));
+export const candidaturasRel = relations(candidaturas, ({ one, many }) => ({
+  pessoa: one(pessoas, { fields: [candidaturas.pessoaId], references: [pessoas.id] }),
+  funcao: one(funcoes, { fields: [candidaturas.funcaoId], references: [funcoes.id] }),
+  versao: one(questionarioVersoes, { fields: [candidaturas.questionarioVersaoId], references: [questionarioVersoes.id] }),
+  eventos: many(candidaturaEventos),
+}));
+export const candidaturaEventosRel = relations(candidaturaEventos, ({ one }) => ({
+  candidatura: one(candidaturas, { fields: [candidaturaEventos.candidaturaId], references: [candidaturas.id] }),
+}));

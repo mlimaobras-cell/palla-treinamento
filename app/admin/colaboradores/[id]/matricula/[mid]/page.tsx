@@ -1,3 +1,4 @@
+import { atorVeObra, obrasVisiveis } from "@/lib/servicos/escopo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
@@ -29,7 +30,7 @@ export default async function FichaMatricula({ params }: { params: Promise<{ id:
     },
   });
   if (!m || m.colaboradorId !== id) notFound();
-  if (a.perfil === "GESTOR_OBRA" && m.colaborador.obra?.gestorId !== a.id) notFound();
+  if (!(await atorVeObra(a, m.colaborador.obraId))) notFound();
 
   const aulas = m.curso.capitulos.flatMap((c) => c.aulas);
   const concluidas = aulas.filter((x) => m.progresso.find((p) => p.aulaId === x.id)?.concluidaEm).length;

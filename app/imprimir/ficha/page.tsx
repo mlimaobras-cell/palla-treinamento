@@ -1,3 +1,4 @@
+import { obrasVisiveis } from "@/lib/servicos/escopo";
 import Link from "next/link";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -29,6 +30,7 @@ export default async function Ficha({ searchParams }: { searchParams: Promise<{ 
   const vazia = sp.vazia === "1";
 
   let participantes: { nome: string; funcao: string; cpf: string; obra: string }[] = [];
+  const visiveis = await obrasVisiveis(a);
   if (curso && !vazia) {
     const ms = await db.query.matriculas.findMany({
       where: and(eq(schema.matriculas.cursoId, curso.id), inArray(schema.matriculas.status, [...PENDENTES])),
@@ -36,7 +38,7 @@ export default async function Ficha({ searchParams }: { searchParams: Promise<{ 
     });
     participantes = ms
       .filter((m) => !obra || m.colaborador.obraId === obra.id)
-      .filter((m) => a.perfil !== "GESTOR_OBRA" || m.colaborador.obra?.gestorId === a.id)
+      .filter((m) => !visiveis || (!!m.colaborador.obraId && visiveis.includes(m.colaborador.obraId)))
       .map((m) => ({ nome: m.colaborador.nome + (m.colaborador.dadoFicticio ? " (teste)" : ""), funcao: m.colaborador.funcao.nome, cpf: mascararCpf(m.colaborador.cpfFinal), obra: m.colaborador.obra?.codigo ?? "—" }))
       .sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR"));
   }

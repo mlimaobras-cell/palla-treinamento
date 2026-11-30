@@ -9,7 +9,7 @@ import { cifrarCpf, cpfValido, hashCpf, somenteDigitos } from "@/lib/cripto";
 import { exigir, type Ator } from "@/lib/permissoes";
 import { matricularPelaMatriz } from "./cadastro";
 
-type FuncLegado = { id: string; nome: string; cpf: string | null; cargo: string | null; obra: string | null; ativo: boolean };
+type FuncLegado = { id: string; nome: string; cpf: string | null; cargo: string | null; obra: string | null; ativo: boolean; cracha_token?: string | null };
 type CertLegado = {
   id: string; codigo: string; status: string; issued_at: string | Date; issued_by_name: string | null; revoke_reason: string | null;
   participante: string | null; cpf: string | null; curso_codigo: string | null; curso_nome: string | null; carga: number | null;
@@ -70,7 +70,7 @@ async function funcaoPorCodigo(codigo: string, cache: Map<string, string>) {
 }
 
 export type ResumoMigracao = {
-  colaboradoresNovos: string[]; colaboradoresExistentes: number; semCpfValido: string[];
+  colaboradoresNovos: string[]; colaboradoresExistentes: number; semCpfValido: string[]; crachasLegados: number;
   certificadosNovos: number; certificadosExistentes: number; certificadosSemColaborador: number;
 };
 
@@ -90,7 +90,7 @@ export async function importarPallaCertificados(ator: Ator): Promise<ResumoMigra
   const empresa = await db.query.empresas.findFirst({ where: eq(schema.empresas.propria, true) });
   if (!empresa) throw new Error("Cadastre a empresa própria antes de importar.");
 
-  const r: ResumoMigracao = { colaboradoresNovos: [], colaboradoresExistentes: 0, semCpfValido: [], certificadosNovos: 0, certificadosExistentes: 0, certificadosSemColaborador: 0 };
+  const r: ResumoMigracao = { colaboradoresNovos: [], colaboradoresExistentes: 0, semCpfValido: [], crachasLegados: 0, certificadosNovos: 0, certificadosExistentes: 0, certificadosSemColaborador: 0 };
   const cacheObra = new Map<string, string | null>();
   const cacheFuncao = new Map<string, string>();
   const porCpf = new Map<string, string>(); // hash do CPF → id do colaborador no portal
@@ -103,6 +103,10 @@ export async function importarPallaCertificados(ator: Ator): Promise<ResumoMigra
     if (existente) {
       porCpf.set(h, existente.id);
       if (!existente.cargo && f.cargo) await db.update(schema.colaboradores).set({ cargo: f.cargo }).where(eq(schema.colaboradores.id, existente.id));
+      if (f.cracha_token && !existente.crachaLegadoToken) {
+        await db.update(schema.colaboradores).set({ crachaLegadoToken: f.cracha_token }).where(eq(schema.colaboradores.id, existente.id));
+        r.crachasLegados++;
+      }
       r.colaboradoresExistentes++;
       continue;
     }
@@ -116,9 +120,11 @@ export async function importarPallaCertificados(ator: Ator): Promise<ResumoMigra
       obraId: await obraDoLegado(f.obra, cacheObra),
       cargo: f.cargo?.trim() || null,
       origem: "PALLA_CERTIFICADOS",
+      crachaLegadoToken: f.cracha_token || null,
       afastadoDesde: f.ativo ? null : new Date(),
     }).returning();
     porCpf.set(h, novo.id);
+    if (f.cracha_token) r.crachasLegados++;
     await matricularPelaMatriz(novo.id, ator);
     r.colaboradoresNovos.push(novo.nome);
   }
@@ -178,4 +184,37 @@ export async function legadoDoColaborador(colaboradorId: string) {
 
 export async function todosLegado() {
   return db.query.certificadosLegado.findMany({ orderBy: (c, { desc }) => desc(c.emitidoEm) });
+}
+
+/** Crachá impresso pelo sistema anterior (QR com /cracha/<token>). */
+export async function colaboradorPorCrachaLegado(token: string) {
+  if (!/^[A-Za-z0-9_-]{8,80}$/.test(token)) return null;
+  return (await db.query.colaboradores.findFirst({ where: eq(schema.colaboradores.crachaLegadoToken, token), columns: { id: true } })) ?? null;
+}
+
+type ModeloAdm = { codigo: string; titulo: string; instrucoes: string | null; obrigatorio: boolean; funcoes: string[] | null };
+const FUNCAO_ADM: Record<string, string> = { SOLDADOR: "SOLDADOR", SINALEIRO: "SINALEIRO", RIGGER: "SINALEIRO", TST: "TST", "TÉCNICO DE SEGURANÇA": "TST", "TECNICO DE SEGURANCA": "TST", ENGENHEIRO: "ENGENHEIRO" };
+/** Itens do portal que já cobrem modelos do Admissão antigo (não duplicar). */
+const EQUIVALENTE: Record<string, string> = { RG_CNH: "DOC-ID", CTPS: "CTPS", RESIDENCIA: "RESIDENCIA", TITULO: "TITULO", RESERVISTA: "RESERVISTA", ESCOLARIDADE: "ESCOLARIDADE", FOTO: "FOTO", BANCO: "BANCO", DEPENDENTES: "DEPENDENTES" };
+
+/** Traz do app Admissão antigo os modelos de documento que o portal ainda não tem (origem "a validar"). */
+export async function importarModelosAdmissao(ator: Ator) {
+  exigir(ator, "admissao.gerir");
+  let modelos: ModeloAdm[] = [];
+  try { modelos = (await db.execute(sql`select codigo, titulo, instrucoes, obrigatorio, funcoes from legado_adm_modelos`)).rows as ModeloAdm[]; }
+  catch { throw new Error("A ligação com o app Admissão antigo não está disponível neste ambiente."); }
+  let novos = 0, existentes = 0;
+  for (const m of modelos) {
+    if (m.codigo === "ASO" || m.codigo === "CPF") { existentes++; continue; } // ASO é documento de SST; CPF já é coletado no cadastro
+    const codigo = EQUIVALENTE[m.codigo] ?? `ADM-${m.codigo}`;
+    if (await db.query.itensAdmissionais.findFirst({ where: eq(schema.itensAdmissionais.codigo, codigo) })) { existentes++; continue; }
+    const funcoes = (m.funcoes ?? []).includes("TODAS") ? null : [...new Set((m.funcoes ?? []).map((f) => FUNCAO_ADM[f.toUpperCase()] ?? f.toUpperCase()))];
+    await db.insert(schema.itensAdmissionais).values({
+      codigo, nome: m.titulo, orientacao: m.instrucoes || null, base: "Modelo do app Admissão anterior — pendente de validação do RH",
+      origem: "A_VALIDAR", obrigatorio: m.obrigatorio, funcoesCodigos: funcoes, ordem: 500 + novos,
+    });
+    novos++;
+  }
+  await auditar(ator, "legado.importar_modelos_admissao", "sistema", null, { novos, existentes });
+  return { novos, existentes };
 }

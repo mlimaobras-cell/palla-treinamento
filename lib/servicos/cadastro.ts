@@ -117,7 +117,8 @@ export const esquemaCadastro = z.object({
       return d;
     }),
   telefone: z.string().trim().min(10, "Informe o telefone com DDD."),
-  email: z.string().trim().toLowerCase().email("E-mail inválido."),
+  email: z.string().trim().toLowerCase().optional().transform((v) => v || undefined)
+    .refine((v) => !v || z.string().email().safeParse(v).success, "E-mail inválido."),
   senha: z.string().min(8, "A senha precisa ter pelo menos 8 caracteres."),
   consentimento: z.literal(true, { message: "É preciso confirmar a leitura do aviso de privacidade." }),
   ficticio: z.boolean().optional(),
@@ -130,18 +131,25 @@ export async function cadastrarPorConvite(token: string, entrada: z.input<typeof
   const cpfH = hashCpf(d.cpf);
   const jaExiste = await db.query.colaboradores.findFirst({ where: eq(schema.colaboradores.cpfHash, cpfH) });
   if (jaExiste) throw new Error("Você já tem cadastro com este CPF. Use \"Entrar\" no topo da página. Se esqueceu a senha, peça ao RH um link de nova senha.");
-  const emailEmUso = await db.query.usuarios.findFirst({ where: eq(schema.usuarios.email, d.email) });
+  const emailEmUso = d.email ? await db.query.usuarios.findFirst({ where: eq(schema.usuarios.email, d.email) }) : undefined;
   if (emailEmUso) throw new Error("Este e-mail já tem cadastro. Use \"Entrar\" no topo da página. Se esqueceu a senha, peça ao RH um link de nova senha.");
 
   const resultado = await db.transaction(async (tx) => {
+    // pessoa única por CPF: reaproveita a do candidato, se já existir
+    const pessoa = (await tx.query.pessoas.findFirst({ where: eq(schema.pessoas.cpfHash, cpfH) }))
+      ?? (await tx.insert(schema.pessoas).values({
+        nome: d.nome, cpfCifrado: cifrarCpf(d.cpf), cpfHash: cpfH, cpfFinal: somenteDigitos(d.cpf).slice(-2),
+        telefone: d.telefone, email: d.email ?? null, dataNascimento: d.dataNascimento ?? null,
+      }).returning())[0];
     const [colab] = await tx.insert(schema.colaboradores).values({
+      pessoaId: pessoa.id,
       nome: d.nome,
       cpfCifrado: cifrarCpf(d.cpf),
       cpfHash: cpfH,
       cpfFinal: somenteDigitos(d.cpf).slice(-2),
       dataNascimento: d.dataNascimento ?? null,
       telefone: d.telefone,
-      email: d.email,
+      email: d.email ?? null,
       empresaId: r.convite.empresaId,
       funcaoId: r.convite.funcaoId,
       obraId: r.convite.obraId,
@@ -151,11 +159,15 @@ export async function cadastrarPorConvite(token: string, entrada: z.input<typeof
     }).returning();
     const [usuario] = await tx.insert(schema.usuarios).values({
       nome: d.nome,
-      email: d.email,
+      email: d.email ?? null,
       senhaHash: await bcrypt.hash(d.senha, 10),
       perfil: "COLABORADOR",
       colaboradorId: colab.id,
+      pessoaId: pessoa.id,
     }).returning();
+    await tx.insert(schema.alocacoes).values({
+      colaboradorId: colab.id, obraId: r.convite.obraId, funcaoId: r.convite.funcaoId, inicio: new Date(), motivo: "Cadastro pelo link de admissão",
+    });
     await tx.update(schema.convites).set({ usadoEm: new Date() }).where(eq(schema.convites.id, r.convite.id));
     return { colab, usuario };
   });
@@ -169,7 +181,23 @@ export async function cadastrarPorConvite(token: string, entrada: z.input<typeof
 
 export async function alterarFuncaoObra(ator: Ator, colaboradorId: string, funcaoId: string, obraId: string | null) {
   exigir(ator, "colaborador.cadastrar");
+  const antes = await db.query.colaboradores.findFirst({ where: eq(schema.colaboradores.id, colaboradorId) });
+  if (!antes) throw new Error("Colaborador não encontrado.");
   await db.update(schema.colaboradores).set({ funcaoId, obraId }).where(eq(schema.colaboradores.id, colaboradorId));
+  if (antes.obraId !== obraId || antes.funcaoId !== funcaoId) await registrarAlocacao(ator, colaboradorId, obraId, funcaoId, "Mudança de função ou obra");
   await auditar(ator, "colaborador.alterar_funcao_obra", "colaborador", colaboradorId, { funcaoId, obraId });
   return matricularPelaMatriz(colaboradorId, ator);
+}
+
+/** Encerra a alocação vigente e abre a nova (o histórico de transferências fica preservado). */
+export async function registrarAlocacao(ator: Pick<Ator, "id"> | null, colaboradorId: string, obraId: string | null, funcaoId: string, motivo: string, extras?: { equipeId?: string | null; liderId?: string | null }) {
+  const agora = new Date();
+  await db.update(schema.alocacoes).set({ fim: agora })
+    .where(and(eq(schema.alocacoes.colaboradorId, colaboradorId), isNull(schema.alocacoes.fim)));
+  if (!obraId) return null;
+  const [a] = await db.insert(schema.alocacoes).values({
+    colaboradorId, obraId, funcaoId, inicio: agora, motivo, criadoPorId: ator?.id ?? null,
+    equipeId: extras?.equipeId ?? null, liderId: extras?.liderId ?? null,
+  }).returning();
+  return a;
 }

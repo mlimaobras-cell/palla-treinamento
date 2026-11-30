@@ -4,7 +4,9 @@ import { db, schema } from "@/db";
 import { CabecalhoPublico } from "@/components/marca";
 import { Aviso } from "@/components/ui";
 import { fmtData, fmtDataHora, nomeAbreviado } from "@/lib/formato";
-import { crachaValido, situacaoPublica } from "@/lib/servicos/cracha";
+import { crachaValido, situacaoPublica, urlCracha } from "@/lib/servicos/cracha";
+import { colaboradorPorCrachaLegado } from "@/lib/servicos/legado";
+import { redirect } from "next/navigation";
 
 export const metadata = { title: "Consulta do crachá", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -13,6 +15,11 @@ export const dynamic = "force-dynamic";
 export default async function Cracha({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string }> }) {
   const { id } = await params;
   const { t } = await searchParams;
+  // QR do sistema anterior: /cracha/<token> sem assinatura → procura o token legado
+  if (!t) {
+    const legado = await colaboradorPorCrachaLegado(id);
+    if (legado) redirect(urlCracha(legado.id).replace(/^https?:\/\/[^/]+/, ""));
+  }
   const existe = crachaValido(id, t) ? await db.query.colaboradores.findFirst({ where: eq(schema.colaboradores.id, id), with: { funcao: true } }) : null;
   if (!existe) {
     return (

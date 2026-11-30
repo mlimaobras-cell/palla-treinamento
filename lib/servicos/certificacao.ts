@@ -62,13 +62,20 @@ export async function checklistEmissao(matriculaId: string): Promise<ItemCheckli
   return itens;
 }
 
-async function proximoNumero(prefixo: string) {
-  const ano = new Date().getFullYear();
-  const [{ total }] = await db
-    .select({ total: sql<number>`count(*)::int` })
-    .from(schema.certificados)
-    .where(sql`${schema.certificados.numero} like ${`${prefixo}-${ano}-%`}`);
-  return `${prefixo}-${ano}-${String(total + 1).padStart(6, "0")}`;
+/**
+ * Próximo número da série PREFIXO-AAAA-NNNNNN. Continua a série do sistema anterior (certificados_legado),
+ * para que nunca existam dois certificados com o mesmo número.
+ */
+export async function proximoNumero(prefixo: string, ano = new Date().getFullYear()) {
+  const padrao = `^${prefixo}-${ano}-[0-9]{6}$`;
+  const r = await db.execute(sql`
+    select coalesce(max(right(numero, 6)::int), 0) as n from (
+      select ${schema.certificados.numero} as numero from ${schema.certificados} where ${schema.certificados.numero} ~ ${padrao}
+      union all
+      select ${schema.certificadosLegado.codigo} from ${schema.certificadosLegado} where ${schema.certificadosLegado.codigo} ~ ${padrao}
+    ) t`);
+  const atual = Number((r.rows[0] as { n: number | string }).n ?? 0);
+  return `${prefixo}-${ano}-${String(atual + 1).padStart(6, "0")}`;
 }
 
 async function codigoUnico() {

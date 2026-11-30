@@ -1,3 +1,4 @@
+import { atorVeObra, obrasVisiveis } from "@/lib/servicos/escopo";
 import Link from "next/link";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -12,7 +13,7 @@ export const metadata = { title: "Colaboradores" };
 export default async function Colaboradores({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const a = await exigirEquipe("colaborador.ver");
   const f = await searchParams;
-  const obraGestor = a.perfil === "GESTOR_OBRA" ? (await db.query.obras.findFirst({ where: eq(schema.obras.gestorId, a.id) }))?.id ?? "—" : undefined;
+  const obraGestor = await obrasVisiveis(a);
   const lista = await listarColaboradores(f, obraGestor);
   return (
     <>

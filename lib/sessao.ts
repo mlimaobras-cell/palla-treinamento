@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { SignJWT, jwtVerify } from "jose";
 import { db, schema } from "@/db";
 import { pode, type Ator, type Perfil, type Permissao } from "./permissoes";
+import { obrasDaLideranca } from "./servicos/escopo";
 
 export const COOKIE = "palla_sessao";
 const DURACAO_HORAS = 10;
@@ -40,23 +41,40 @@ export const obterAtor = cache(async (): Promise<Ator | null> => {
     const { payload } = await jwtVerify(token, segredo());
     const u = await db.query.usuarios.findFirst({ where: eq(schema.usuarios.id, String(payload.sub)) });
     if (!u || !u.ativo) return null;
-    return { id: u.id, nome: u.nome, perfil: u.perfil as Perfil, colaboradorId: u.colaboradorId };
+    const perfil = u.perfil as Perfil;
+    return {
+      id: u.id, nome: u.nome, perfil, colaboradorId: u.colaboradorId, pessoaId: u.pessoaId,
+      obrasPermitidas: perfil === "GESTOR_OBRA" ? await obrasDaLideranca(u.id) : null,
+    };
   } catch {
     return null;
   }
 });
 
+/** Página inicial de cada perfil depois do login. */
+export function inicioDoPerfil(perfil: Perfil) {
+  return perfil === "COLABORADOR" ? "/colaborador" : perfil === "CANDIDATO" ? "/candidato" : "/admin";
+}
+
 export async function exigirColaborador() {
   const a = await obterAtor();
   if (!a) redirect("/login");
-  if (a.perfil !== "COLABORADOR" || !a.colaboradorId) redirect("/admin");
+  if (a.perfil !== "COLABORADOR" || !a.colaboradorId) redirect(inicioDoPerfil(a.perfil));
   return a;
+}
+
+export async function exigirCandidato() {
+  const a = await obterAtor();
+  if (!a) redirect("/login?voltar=/candidato");
+  if (a.perfil !== "CANDIDATO" || !a.pessoaId) redirect(inicioDoPerfil(a.perfil));
+  return a as Ator & { pessoaId: string };
 }
 
 export async function exigirEquipe(p: Permissao = "painel.ver") {
   const a = await obterAtor();
   if (!a) redirect("/login");
   if (a.perfil === "COLABORADOR") redirect("/colaborador?aviso=equipe");
+  if (a.perfil === "CANDIDATO") redirect("/candidato");
   if (!pode(a, p)) redirect("/admin?erro=permissao");
   return a;
 }

@@ -45,7 +45,7 @@ export default async function Convite({ params }: { params: Promise<{ token: str
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Campo rotulo="Celular com DDD"><Entrada name="telefone" type="tel" inputMode="tel" autoComplete="tel" required /></Campo>
-                  <Campo rotulo="E-mail"><Entrada name="email" type="email" autoComplete="email" required /></Campo>
+                  <Campo rotulo="E-mail (opcional)" ajuda="Sem e-mail, você entra no portal com o CPF e a senha."><Entrada name="email" type="email" autoComplete="email" /></Campo>
                 </div>
                 <Campo rotulo="Crie uma senha" ajuda="Mínimo de 8 caracteres."><CampoSenha name="senha" autoComplete="new-password" minLength={8} required /></Campo>
                 <label className="flex gap-3 rounded-lg bg-palla-azul-claro p-3 text-sm">

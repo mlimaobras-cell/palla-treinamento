@@ -48,13 +48,14 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
           <div className="mt-7 rounded-2xl border border-linha bg-white p-6 shadow-cartao">
             <Formulario acao={entrar} rotulo="Entrar">
               <input type="hidden" name="voltar" value={voltar ?? ""} />
-              <Campo rotulo="E-mail"><Entrada name="email" type="email" autoComplete="email" required /></Campo>
+              <Campo rotulo="E-mail ou CPF" ajuda="Quem não tem e-mail entra com o CPF (só números)."><Entrada name="email" type="text" autoComplete="username" required /></Campo>
               <Campo rotulo="Senha"><CampoSenha name="senha" autoComplete="current-password" required /></Campo>
             </Formulario>
             <p className="mt-3 text-sm"><Link className="font-medium text-palla-azul hover:underline" href="/esqueci-senha">Esqueci minha senha</Link></p>
           </div>
           <InstalarApp className="mt-4" />
           <p className="mt-6 text-sm text-tinta-suave">Primeiro acesso? Use o link de cadastro que você recebeu do RH.</p>
+          <p className="mt-2 text-sm text-tinta-suave">Quer trabalhar na Palla? <Link className="font-medium text-palla-azul hover:underline" href="/trabalhe">Cadastre sua candidatura</Link>.</p>
           <Link className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-palla-azul hover:underline" href="/verificar"><Icone nome="verificar" className="h-4 w-4" />Verificar a autenticidade de um certificado</Link>
         </div>
       </section>

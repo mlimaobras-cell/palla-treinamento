@@ -12,7 +12,9 @@
     "db:gerar": "drizzle-kit generate",
     "test:telas": "tsx scripts/teste-telas.ts",
     "test:sst": "tsx scripts/teste-sst.ts",
-    "usuario:criar": "tsx scripts/criar-usuario.ts"
+    "usuario:criar": "tsx scripts/criar-usuario.ts",
+    "test:etapa1": "tsx scripts/teste-etapa1.ts",
+    "lint": "tsc --noEmit"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

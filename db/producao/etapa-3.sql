@@ -1,5 +1,5 @@
 -- ETAPA 3 — script para o banco de PRODUÇÃO (schema treinamento).
--- NÃO APLICADO. Aplicar somente com autorização explícita do responsável.
+-- Aplicado em produção em 30/11/2026 com autorização do responsável (migração etapa_3_treinamentos).
 -- Conteúdo: 0017 (turmas, participações, reagendamentos, matriz em 3 níveis, campos de curso e datas previstas),
 -- 0018 (RLS e 2 modelos de mensagem) e o curso de exemplo NR34-TQ (pendente de validação SST).
 SET search_path TO treinamento;
@@ -82,11 +82,11 @@ DECLARE t text;
 DECLARE papel_app text := 'palla_treinamento';
 BEGIN
   FOREACH t IN ARRAY ARRAY['turmas','participacoes','reagendamentos'] LOOP
-    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE treinamento.%I ENABLE ROW LEVEL SECURITY', t);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = papel_app) THEN
-      EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO %I', t, papel_app);
-      IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = current_schema() AND tablename = t AND policyname = 'app_servidor') THEN
-        EXECUTE format('CREATE POLICY app_servidor ON %I FOR ALL TO %I USING (true) WITH CHECK (true)', t, papel_app);
+      EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON treinamento.%I TO %I', t, papel_app);
+      IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'treinamento' AND tablename = t AND policyname = 'app_servidor') THEN
+        EXECUTE format('CREATE POLICY app_servidor ON treinamento.%I FOR ALL TO %I USING (true) WITH CHECK (true)', t, papel_app);
       END IF;
     END IF;
   END LOOP;

@@ -1,6 +1,6 @@
 # Etapa 3 — Matriz, turmas, cronograma e portal do funcionário
 
-Status: implementada e testada no ambiente local. **Não publicada e sem migração em produção** (aguardando autorização).
+Status: implementada e testada; migração aplicada no banco de produção em 30/11/2026 (com autorização).
 
 ## O que entrou
 
@@ -23,7 +23,7 @@ npm run test:etapa1 && npm run test:etapa2 && npm run test:fluxo && npm run test
 npm run lint && npm run build
 ```
 
-## Produção (pendente de autorização)
+## Produção
 
 Script único: `db/producao/etapa-3.sql` (0017 e 0018 adaptadas ao schema `treinamento` + o curso de exemplo NR34-TQ). Não muda nenhum dado existente: só acrescenta tabelas, colunas e o curso de exemplo. As matrículas atuais ficam sem data prevista até alguém clicar em "Sugerir datas".
 

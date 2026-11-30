@@ -20,7 +20,7 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
 
   return (
     <>
-      <TituloPagina titulo="Painel de treinamento e acesso" subtitulo={obraGestor ? "Visão da sua obra" : "Todas as obras e equipes"} />
+      <TituloPagina titulo={`Olá, ${a.nome.split(" ")[0]}`} subtitulo={obraGestor ? "Treinamento e acesso da sua obra" : "Treinamento, certificação e acesso de todas as obras e equipes"} />
       {f.erro === "permissao" && <div className="mb-4"><Aviso tom="erro">Seu perfil não tem acesso a essa área.</Aviso></div>}
       <Filtros valores={f} campos={["obra", "funcao", "empresa", "curso", "periodo"]} />
 
@@ -29,12 +29,12 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
       )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Indicador rotulo="Colaboradores" valor={i.total} href={`/admin/colaboradores?${q}`} />
-        <Indicador rotulo="Em treinamento" valor={i.emTreinamento} />
-        <Indicador rotulo="Trilha concluída" valor={i.concluidos} tom="verde" />
-        <Indicador rotulo="Capacitações pendentes" valor={i.capacitacoesPendentes} tom="amarelo" detalhe={`${i.pendentesPratica} aguardam prática · ${i.aguardandoAprovacao} aguardam aprovação`} />
-        <Indicador rotulo="Certificados emitidos" valor={i.certificadosEmitidos} href="/admin/certificados" />
-        <Indicador rotulo="Vencem em 60 dias" valor={i.proximosVencimento} tom="amarelo" detalhe={`${i.vencidos} já vencidos`} />
+        <Indicador icone="colaboradores" rotulo="Colaboradores" valor={i.total} href={`/admin/colaboradores?${q}`} />
+        <Indicador icone="cursos" rotulo="Em treinamento" valor={i.emTreinamento} />
+        <Indicador icone="aprovacoes" rotulo="Trilha concluída" valor={i.concluidos} tom="verde" />
+        <Indicador icone="praticas" rotulo="Capacitações pendentes" valor={i.capacitacoesPendentes} tom="amarelo" detalhe={`${i.pendentesPratica} aguardam prática · ${i.aguardandoAprovacao} aguardam aprovação`} />
+        <Indicador icone="certificados" rotulo="Certificados emitidos" valor={i.certificadosEmitidos} href="/admin/certificados" />
+        <Indicador icone="prazos" rotulo="Vencem em 60 dias" valor={i.proximosVencimento} tom="amarelo" detalhe={`${i.vencidos} já vencidos`} />
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-3">

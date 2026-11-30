@@ -109,3 +109,15 @@ docs/           manuais, manutenção e checklist de validação
 - **Sem assinaturas desenhadas:** o certificado registra a aprovação eletrônica do responsável técnico (login individual + auditoria). A assinatura qualificada ICP-Brasil é a evolução recomendada.
 
 Documentação completa em `docs/`.
+
+## Portal unificado (nov/2026)
+
+O antigo "Treinamento e Integração" passa a ser o **Portal Grupo Palla**: um único login para admissão, treinamentos, certificação e SST.
+
+- **Novo visual:** menu por área (Pessoas, Treinamentos, Certificação, Saúde e Segurança, Administração), busca de colaborador no topo, gaveta no celular.
+- **Importar pastas e sistemas** (`/admin/importar`):
+  - *Palla Certificados*: traz colaboradores (CPF cifrado, cargo, função e obra) e os certificados emitidos no sistema anterior, lidos pelas visões `legado_funcionarios` e `legado_certificados`. Pode ser rodado de novo sem duplicar.
+  - *Pastas dos funcionários*: o navegador lê a "Pastinha Funcionários" (`NN - NOME/4 - …`, `5 - Exames`…), classifica certificados, OS e ASO, e envia em partes de 3 MB. Tudo entra como pendente de conferência; arquivos idênticos são pulados (hash SHA-256).
+- **Verificação pública** aceita também os códigos antigos `PALLA-AAAA-NNNNNN`.
+- **Arquivos:** com `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY`, os novos arquivos vão para o bucket privado `documentos` do Supabase Storage (caminho `sb/…`); sem eles, continuam no banco.
+- Migração: `db/migracoes/0011_portal_unificado.sql` (em produção, aplicada no schema `treinamento`, junto com as visões do sistema anterior).

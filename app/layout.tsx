@@ -3,12 +3,12 @@ import "./globals.css";
 import { RegistrarApp } from "@/components/app-pwa";
 
 export const metadata: Metadata = {
-  title: { default: "Grupo Palla | Treinamento e Integração", template: "%s · Grupo Palla" },
+  title: { default: "Portal Grupo Palla", template: "%s · Grupo Palla" },
   description: "Integração, treinamento, avaliação e certificação das equipes da Palla Construções.",
   icons: { icon: "/icones/favicon-48.png", apple: "/icones/apple-touch-icon.png" },
-  appleWebApp: { capable: true, title: "Palla Treinamento", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Portal Palla", statusBarStyle: "default" },
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#1c2552" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0f1530" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

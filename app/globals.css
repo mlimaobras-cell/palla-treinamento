@@ -1,4 +1,10 @@
 @import "tailwindcss";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-sans/700.css";
+@import "@fontsource/chakra-petch/600.css";
+@import "@fontsource/chakra-petch/700.css";
 
 @theme {
   --color-palla-azul: #34459a;
@@ -7,9 +13,12 @@
   --color-palla-vermelho: #c6262e;
   --color-tinta: #1f2440;
   --color-tinta-suave: #5b6280;
-  --color-linha: #e3e6ef;
-  --color-fundo: #f5f6fa;
-  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --color-linha: #e4e7f0;
+  --color-fundo: #f3f5f9;
+  --color-palla-noite: #0f1530;
+  --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --font-titulo: "Chakra Petch", "IBM Plex Sans", system-ui, sans-serif;
+  --shadow-cartao: 0 1px 2px rgb(16 24 64 / 0.04), 0 4px 16px -6px rgb(16 24 64 / 0.08);
 }
 
 html { -webkit-text-size-adjust: 100%; }
@@ -18,3 +27,11 @@ body { background: var(--color-fundo); color: var(--color-tinta); }
 
 .prosa p { margin: 0 0 0.75rem; line-height: 1.65; }
 .prosa { white-space: pre-line; line-height: 1.65; }
+
+/* Portal unificado — títulos com a fonte técnica da marca */
+h1, .titulo { font-family: var(--font-titulo); letter-spacing: -0.01em; }
+.grade-tecnica {
+  background-image: linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+.rolagem-fina { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.15) transparent; }

@@ -16,8 +16,9 @@ export async function listarColaboradores(f: FiltrosPainel, restringirObraGestor
     with: { funcao: true, obra: true, empresa: true },
     orderBy: (c, { asc }) => asc(c.nome),
   });
-  const busca = f.busca?.toLowerCase().trim();
-  const filtrados = busca ? base.filter((c) => c.nome.toLowerCase().includes(busca)) : base;
+  const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const busca = f.busca ? norm(f.busca.trim()) : "";
+  const filtrados = busca ? base.filter((c) => norm(c.nome).includes(busca)) : base;
   const comSemaforo = await Promise.all(filtrados.map(async (c) => {
     const r = await avaliarColaborador(c.id);
     return { ...c, semaforo: r.semaforo as Semaforo, pendencias: r.itens.filter((i) => i.situacao !== "OK"), liberado: !!r.liberacaoAtiva, matriculas: r.colaborador.matriculas };

@@ -18,11 +18,30 @@ function pastaBase() {
 // ARMAZENAMENTO=banco guarda os arquivos no PostgreSQL (hospedagem sem disco persistente, ex.: Netlify);
 // o padrão é a pasta UPLOAD_DIR no servidor.
 const noBanco = () => process.env.ARMAZENAMENTO === "banco";
+// Com SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY, os arquivos novos vão para o Supabase Storage (bucket privado
+// "documentos", 1 GB no plano gratuito), o que poupa o banco. O caminho começa com "sb/" para saber onde ler.
+const BUCKET = process.env.SUPABASE_BUCKET ?? "documentos";
+const noStorage = () => !!process.env.SUPABASE_URL && !!process.env.SUPABASE_SERVICE_ROLE_KEY;
+async function storage(metodo: "POST" | "GET", caminho: string, corpo?: Buffer, tipo?: string) {
+  const url = `${process.env.SUPABASE_URL!.replace(/\/$/, "")}/storage/v1/object/${BUCKET}/${caminho}`;
+  const r = await fetch(url, {
+    method: metodo,
+    headers: { Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`, apikey: process.env.SUPABASE_SERVICE_ROLE_KEY!, ...(tipo ? { "Content-Type": tipo, "x-upsert": "false" } : {}) },
+    body: corpo ? new Uint8Array(corpo) : undefined,
+  });
+  if (!r.ok) throw new Error(`Armazenamento de arquivos indisponível (${r.status}).`);
+  return r;
+}
 
-export async function salvarArquivo(colaboradorId: string, arquivo: { nome: string; tipo: string; bytes: Buffer }) {
+export async function salvarArquivo(colaboradorId: string, arquivo: { nome: string; tipo: string; bytes: Buffer }, opcoes?: { limite?: number }) {
   const ext = TIPOS_ACEITOS.get(arquivo.tipo);
   if (!ext) throw new Error("Formato não aceito. Envie PDF, JPG, PNG ou WEBP.");
-  if (arquivo.bytes.length > MAX_BYTES) throw new Error("Arquivo maior que 10 MB.");
+  if (arquivo.bytes.length > (opcoes?.limite ?? MAX_BYTES)) throw new Error(`Arquivo maior que ${Math.round((opcoes?.limite ?? MAX_BYTES) / 1048576)} MB.`);
+  if (noStorage()) {
+    const rel = `colaboradores/${colaboradorId}/${crypto.randomUUID()}${ext}`;
+    await storage("POST", rel, arquivo.bytes, arquivo.tipo);
+    return `sb/${rel}`;
+  }
   if (noBanco()) {
     const caminho = `colaboradores/${colaboradorId}/${crypto.randomUUID()}${ext}`;
     await db.insert(schema.arquivos).values({ caminho, colaboradorId, tipo: arquivo.tipo, bytes: arquivo.bytes });
@@ -36,6 +55,7 @@ export async function salvarArquivo(colaboradorId: string, arquivo: { nome: stri
 }
 
 export async function lerArquivo(rel: string) {
+  if (rel.startsWith("sb/")) return Buffer.from(await (await storage("GET", rel.slice(3))).arrayBuffer());
   if (noBanco()) {
     const a = await db.query.arquivos.findFirst({ where: eq(schema.arquivos.caminho, rel) });
     if (!a) throw new Error("Arquivo não encontrado.");

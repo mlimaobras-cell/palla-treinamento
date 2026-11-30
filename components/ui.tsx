@@ -1,12 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Icone } from "./icones";
 
 export function Cartao({ children, className = "", titulo, acao }: { children: ReactNode; className?: string; titulo?: ReactNode; acao?: ReactNode }) {
   return (
-    <section className={`rounded-xl border border-linha bg-white ${className}`}>
+    <section className={`rounded-2xl border border-linha bg-white shadow-cartao ${className}`}>
       {titulo && (
         <header className="flex items-center justify-between gap-3 border-b border-linha px-5 py-3.5">
-          <h2 className="text-[15px] font-semibold text-palla-azul-escuro">{titulo}</h2>
+          <h2 className="text-[15px] font-semibold tracking-tight text-palla-azul-escuro">{titulo}</h2>
           {acao}
         </header>
       )}
@@ -49,7 +50,7 @@ export function Botao({ children, variante = "primario", className = "", ...prop
     perigo: "bg-palla-vermelho text-white hover:bg-red-800",
     fantasma: "text-palla-azul hover:bg-palla-azul-claro",
   }[variante];
-  return <button {...props} className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed ${v} ${className}`}>{children}</button>;
+  return <button {...props} className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed ${v} ${className}`}>{children}</button>;
 }
 
 export function LinkBotao({ href, children, variante = "primario", className = "" }: { href: string; children: ReactNode; variante?: "primario" | "secundario"; className?: string }) {
@@ -91,14 +92,19 @@ export function Progresso({ valor, rotulo }: { valor: number; rotulo?: string })
   );
 }
 
-export function Indicador({ rotulo, valor, detalhe, tom = "neutro", href }: { rotulo: string; valor: ReactNode; detalhe?: string; tom?: "neutro" | "verde" | "amarelo" | "vermelho"; href?: string }) {
-  const barra = { neutro: "bg-palla-azul", verde: "bg-emerald-500", amarelo: "bg-amber-400", vermelho: "bg-palla-vermelho" }[tom];
+export function Indicador({ rotulo, valor, detalhe, tom = "neutro", href, icone }: { rotulo: string; valor: ReactNode; detalhe?: string; tom?: "neutro" | "verde" | "amarelo" | "vermelho"; href?: string; icone?: string }) {
+  const c = {
+    neutro: "bg-palla-azul-claro text-palla-azul", verde: "bg-emerald-50 text-emerald-700",
+    amarelo: "bg-amber-50 text-amber-700", vermelho: "bg-red-50 text-palla-vermelho",
+  }[tom];
   const conteudo = (
-    <div className="relative h-full overflow-hidden rounded-xl border border-linha bg-white p-4 transition hover:border-palla-azul/40">
-      <span className={`absolute inset-y-0 left-0 w-1 ${barra}`} aria-hidden />
-      <div className="text-xs font-medium uppercase tracking-wide text-tinta-suave">{rotulo}</div>
-      <div className="mt-1 text-3xl font-semibold tabular-nums text-palla-azul-escuro">{valor}</div>
-      {detalhe && <div className="mt-0.5 text-xs text-tinta-suave">{detalhe}</div>}
+    <div className={`group h-full rounded-2xl border border-linha bg-white p-4 shadow-cartao transition ${href ? "hover:-translate-y-0.5 hover:border-palla-azul/30" : ""}`}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="text-[11.5px] font-semibold uppercase tracking-wider text-tinta-suave">{rotulo}</div>
+        {icone && <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${c}`}><Icone nome={icone} className="h-4 w-4" /></span>}
+      </div>
+      <div className="titulo mt-2 text-3xl font-semibold tabular-nums text-palla-azul-escuro">{valor}</div>
+      {detalhe && <div className="mt-1 text-xs text-tinta-suave">{detalhe}</div>}
     </div>
   );
   return href ? <Link href={href}>{conteudo}</Link> : conteudo;
@@ -137,7 +143,7 @@ export function TituloPagina({ titulo, subtitulo, acao }: { titulo: string; subt
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-palla-azul-escuro">{titulo}</h1>
+        <h1 className="text-[26px] font-semibold leading-tight text-palla-azul-escuro">{titulo}</h1>
         {subtitulo && <p className="mt-1 text-sm text-tinta-suave">{subtitulo}</p>}
       </div>
       {acao}

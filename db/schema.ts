@@ -113,6 +113,10 @@ export const colaboradores = pgTable("colaboradores", {
   // contrato de experiência: dias do 1º período e da prorrogação (CLT art. 445, parágrafo único: total até 90 dias; art. 451: uma prorrogação)
   experienciaDias: integer("experiencia_dias"),
   experienciaProrrogacaoDias: integer("experiencia_prorrogacao_dias"),
+  // cargo como consta no registro (ex.: "Soldador N2"); a função define a matriz de treinamentos
+  cargo: text("cargo"),
+  // origem do cadastro: CONVITE (o próprio colaborador), EQUIPE, PALLA_CERTIFICADOS (migrado do sistema anterior)
+  origem: text("origem").default("CONVITE").notNull(),
   criadoEm: agora("criado_em"),
   dadoFicticio: boolean("dado_ficticio").default(false).notNull(),
 });
@@ -387,7 +391,40 @@ export const documentos = pgTable("documentos", {
   asoTipoExame: tipoExameEnum("aso_tipo_exame"),
   asoResultado: resultadoAsoEnum("aso_resultado"),
   pcmsoId: text("pcmso_id"),
+  // importação das pastas de funcionários: caminho de origem e hash do arquivo (evita duplicar)
+  caminhoOriginal: text("caminho_original"),
+  hashArquivo: text("hash_arquivo"),
+}, (t) => [index("documento_colab_hash").on(t.colaboradorId, t.hashArquivo)]);
+
+/** Certificados emitidos no sistema anterior (PALLA Certificados). Mantidos para consulta e verificação pública pelo código. */
+export const certificadosLegado = pgTable("certificados_legado", {
+  id: text("id").primaryKey(),
+  codigo: text("codigo").notNull().unique(),
+  colaboradorId: text("colaborador_id").references(() => colaboradores.id, { onDelete: "set null" }),
+  participante: text("participante").notNull(),
+  cursoCodigo: text("curso_codigo"),
+  cursoNome: text("curso_nome").notNull(),
+  cargaHoraria: real("carga_horaria"),
+  modalidade: text("modalidade"),
+  dataInicio: text("data_inicio"),
+  dataConclusao: text("data_conclusao"),
+  proximaReciclagem: text("proxima_reciclagem"),
+  status: text("status").notNull(),
+  emitidoEm: data("emitido_em").notNull(),
+  emitidoPor: text("emitido_por"),
+  motivoStatus: text("motivo_status"),
+  normaReferencia: text("norma_referencia"),
+  empresa: text("empresa"),
+  importadoEm: agora("importado_em"),
 });
+
+/** Partes temporárias de arquivos grandes enviados em pedaços (importação de pastas). Apagadas ao concluir. */
+export const envioPartes = pgTable("envio_partes", {
+  envioId: text("envio_id").notNull(),
+  indice: integer("indice").notNull(),
+  bytes: bytea("bytes").notNull(),
+  criadoEm: agora("criado_em"),
+}, (t) => [uniqueIndex("envio_parte_unica").on(t.envioId, t.indice)]);
 
 export const autorizacoes = pgTable("autorizacoes", {
   id: id(),
@@ -778,6 +815,10 @@ export const colaboradoresRel = relations(colaboradores, ({ one, many }) => ({
   autorizacoes: many(autorizacoes),
   liberacoes: many(liberacoes),
   assinaturas: many(assinaturasTermo),
+  certificadosLegado: many(certificadosLegado),
+}));
+export const certificadosLegadoRel = relations(certificadosLegado, ({ one }) => ({
+  colaborador: one(colaboradores, { fields: [certificadosLegado.colaboradorId], references: [colaboradores.id] }),
 }));
 export const convitesRel = relations(convites, ({ one }) => ({
   obra: one(obras, { fields: [convites.obraId], references: [obras.id] }),

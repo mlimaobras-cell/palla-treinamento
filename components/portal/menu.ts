@@ -12,7 +12,8 @@ export const GRUPOS: GrupoMenu[] = [
   { titulo: "Pessoas", itens: [
     { href: "/admin/colaboradores", rotulo: "Colaboradores", icone: "colaboradores", p: "colaborador.ver" },
     { href: "/admin/selecao", rotulo: "Seleção de candidatos", icone: "selecao", p: "selecao.ver" },
-    { href: "/admin/obras", rotulo: "Obras e admissão", icone: "obras", p: "obra.gerir" },
+    { href: "/admin/admissoes", rotulo: "Admissões", icone: "admissao", p: "admissao.gerir" },
+    { href: "/admin/obras", rotulo: "Obras e convites", icone: "obras", p: "obra.gerir" },
     { href: "/admin/organizacao", rotulo: "Unidades e equipes", icone: "unidade", p: "obra.gerir" },
     { href: "/admin/importar", rotulo: "Importar pastas", icone: "importar", p: "colaborador.cadastrar" },
     { href: "/admin/acessos", rotulo: "Acessos e avisos", icone: "acessos", p: "colaborador.ver" },
@@ -33,6 +34,7 @@ export const GRUPOS: GrupoMenu[] = [
     { href: "/admin/psicossocial", rotulo: "Riscos psicossociais", icone: "psicossocial", p: "sst.ver" },
   ] },
   { titulo: "Administração", itens: [
+    { href: "/admin/mensagens", rotulo: "Modelos de mensagem", icone: "whatsapp", p: "mensagem.editar" },
     { href: "/admin/equipe", rotulo: "Equipe e perfis", icone: "equipe", p: "auditoria.ver", soAdmin: true },
     { href: "/admin/auditoria", rotulo: "Auditoria", icone: "auditoria", p: "auditoria.ver" },
   ] },

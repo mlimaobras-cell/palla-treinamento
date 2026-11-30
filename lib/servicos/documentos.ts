@@ -112,7 +112,7 @@ export async function conferirDocumento(
     if (!validoAte) {
       // sugestão: data de emissão + menor periodicidade dos exames periódicos do PCMSO para a função
       const { sugerirProximoExame } = await import("./pcmso");
-      const s = await sugerirProximoExame(doc.colaboradorId, emitido);
+      const s = doc.colaboradorId ? await sugerirProximoExame(doc.colaboradorId, emitido) : null;
       if (s) { validoAte = s.data; pcmsoId = s.pcmsoId; }
     }
     if (!validoAte) throw new Error("Informe a data do próximo exame periódico conforme o PCMSO (ou cadastre o PCMSO com a periodicidade).");

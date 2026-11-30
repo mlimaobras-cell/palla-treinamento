@@ -18,6 +18,10 @@ export const statusCandidaturaEnum = pgEnum("status_candidatura", [
   "RASCUNHO", "ENVIADA", "EM_AVALIACAO", "APROVADA", "REPROVADA", "BANCO_TALENTOS", "DESISTENTE",
 ]);
 export const statusObraEnum = pgEnum("status_obra", ["PLANEJADA", "EM_ANDAMENTO", "CONCLUIDA", "SUSPENSA"]);
+export const statusAdmissaoEnum = pgEnum("status_admissao", [
+  "LINK_ENVIADO", "DOCUMENTOS_EM_ENVIO", "EM_CONFERENCIA", "EXAME_AGENDADO", "APTO", "INAPTO", "CONTRATADO", "CANCELADA",
+]);
+export const statusMensagemEnum = pgEnum("status_mensagem", ["CRIADA", "ABERTA", "CONFIRMADA", "FALHOU"]);
 export const tipoCursoEnum = pgEnum("tipo_curso", ["LEGAL", "INTERNO", "INTERNO_COMPLEMENTAR"]);
 export const origemEnum = pgEnum("origem_parametro", ["LEGAL", "EMPREGADOR", "A_VALIDAR"]);
 export const modalidadeEnum = pgEnum("modalidade", ["EAD", "SEMIPRESENCIAL", "PRESENCIAL"]);
@@ -135,6 +139,8 @@ export const colaboradores = pgTable("colaboradores", {
   desligadoEm: data("desligado_em"),
   // token do crachá emitido pelo sistema anterior (QR impresso: /cracha/<token>)
   crachaLegadoToken: text("cracha_legado_token").unique(),
+  // admissão que gerou (ou vinculou) este vínculo: único, para a contratação nunca duplicar o funcionário
+  admissaoId: text("admissao_id").unique(),
   criadoEm: agora("criado_em"),
   dadoFicticio: boolean("dado_ficticio").default(false).notNull(),
 });
@@ -389,7 +395,9 @@ export const anotacoes = pgTable("anotacoes", {
 
 export const documentos = pgTable("documentos", {
   id: id(),
-  colaboradorId: text("colaborador_id").notNull().references(() => colaboradores.id, { onDelete: "cascade" }),
+  // vazio enquanto o documento pertence só a uma admissão em andamento; na contratação passa para o vínculo
+  colaboradorId: text("colaborador_id").references(() => colaboradores.id, { onDelete: "cascade" }),
+  admissaoId: text("admissao_id"),
   tipo: tipoDocumentoEnum("tipo").notNull(),
   descricao: text("descricao").notNull(),
   arquivoPath: text("arquivo_path"),
@@ -484,6 +492,8 @@ export const itensAdmissionais = pgTable("itens_admissionais", {
   // dado pessoal sensível (LGPD art. 5º, II): só RH/ADMIN abre o arquivo
   sensivel: boolean("sensivel").default(false).notNull(),
   funcoesCodigos: jsonb("funcoes_codigos").$type<string[] | null>(),
+  // tipos de contratação a que o item se aplica (vazio = todos)
+  tiposContratacao: jsonb("tipos_contratacao").$type<string[] | null>(),
   ordem: integer("ordem").default(0).notNull(),
   ativo: boolean("ativo").default(true).notNull(),
 });
@@ -896,6 +906,7 @@ export const certificadosRel = relations(certificados, ({ one }) => ({
 export const documentosRel = relations(documentos, ({ one }) => ({
   colaborador: one(colaboradores, { fields: [documentos.colaboradorId], references: [colaboradores.id] }),
   itemAdmissional: one(itensAdmissionais, { fields: [documentos.itemAdmissionalId], references: [itensAdmissionais.id] }),
+  admissao: one(admissoes, { fields: [documentos.admissaoId], references: [admissoes.id] }),
   pcmso: one(pcmsos, { fields: [documentos.pcmsoId], references: [pcmsos.id] }),
   conferidoPor: one(usuarios, { fields: [documentos.conferidoPorId], references: [usuarios.id] }),
 }));
@@ -1125,3 +1136,122 @@ export const candidaturasRel = relations(candidaturas, ({ one, many }) => ({
 export const candidaturaEventosRel = relations(candidaturaEventos, ({ one }) => ({
   candidatura: one(candidaturas, { fields: [candidaturaEventos.candidaturaId], references: [candidaturas.id] }),
 }));
+
+// ---------------------------------------------------------------- Etapa 2: admissão, exame admissional e mensagens (WhatsApp)
+
+export const admissoes = pgTable("admissoes", {
+  id: id(),
+  pessoaId: text("pessoa_id").notNull().references(() => pessoas.id),
+  candidaturaId: text("candidatura_id").unique().references(() => candidaturas.id),
+  empresaId: text("empresa_id").notNull().references(() => empresas.id),
+  funcaoId: text("funcao_id").notNull().references(() => funcoes.id),
+  obraId: text("obra_id").references(() => obras.id),
+  tipoContratacao: text("tipo_contratacao").default("CLT").notNull(),
+  status: statusAdmissaoEnum("status").default("LINK_ENVIADO").notNull(),
+  // aceite do aviso de privacidade do colaborador, feito no primeiro acesso ao link
+  avisoPrivacidadeVersao: text("aviso_privacidade_versao"),
+  avisoAceitoEm: data("aviso_aceito_em"),
+  // preenchidos na contratação
+  colaboradorId: text("colaborador_id").unique().references(() => colaboradores.id),
+  dataRegistro: data("data_registro"),
+  matriculaRh: text("matricula_rh"),
+  liderId: text("lider_id").references(() => usuarios.id),
+  cronogramaGeradoEm: data("cronograma_gerado_em"),
+  contratadaPorId: text("contratada_por_id").references(() => usuarios.id),
+  motivoCancelamento: text("motivo_cancelamento"),
+  criadoPorId: text("criado_por_id").notNull().references(() => usuarios.id),
+  criadoEm: agora("criado_em"),
+  atualizadoEm: agora("atualizado_em"),
+}, (t) => [index("admissao_status").on(t.status)]);
+
+/** Link individual da admissão: guarda só o hash do token; prazo, revogação e reemissão. */
+export const admissaoLinks = pgTable("admissao_links", {
+  id: id(),
+  admissaoId: text("admissao_id").notNull().references(() => admissoes.id),
+  tokenHash: text("token_hash").notNull().unique(),
+  // token cifrado (AES-GCM) só para remontar o link nas mensagens de WhatsApp; a validação usa o hash
+  tokenCifrado: text("token_cifrado"),
+  expiraEm: data("expira_em").notNull(),
+  revogadoEm: data("revogado_em"),
+  motivoRevogacao: text("motivo_revogacao"),
+  ultimoAcessoEm: data("ultimo_acesso_em"),
+  criadoPorId: text("criado_por_id").notNull().references(() => usuarios.id),
+  criadoEm: agora("criado_em"),
+});
+
+export const admissaoEventos = pgTable("admissao_eventos", {
+  id: id(),
+  admissaoId: text("admissao_id").notNull().references(() => admissoes.id),
+  de: text("de"),
+  para: text("para").notNull(),
+  porNome: text("por_nome").notNull(),
+  porUsuarioId: text("por_usuario_id"),
+  motivo: text("motivo"),
+  em: agora("em"),
+});
+
+/** Agendamento do exame admissional. Do resultado guarda-se só o ASO (apto/inapto e data); laudos e exames não entram. */
+export const examesAdmissionais = pgTable("exames_admissionais", {
+  id: id(),
+  admissaoId: text("admissao_id").notNull().references(() => admissoes.id),
+  clinica: text("clinica").notNull(),
+  endereco: text("endereco"),
+  dataHora: data("data_hora").notNull(),
+  situacao: text("situacao").default("AGENDADO").notNull(), // AGENDADO | REALIZADO | NAO_COMPARECEU | CANCELADO
+  resultado: resultadoAsoEnum("resultado"),
+  asoEmitidoEm: data("aso_emitido_em"),
+  asoDocumentoId: text("aso_documento_id"),
+  observacao: text("observacao"),
+  registradoPorId: text("registrado_por_id").notNull().references(() => usuarios.id),
+  criadoEm: agora("criado_em"),
+});
+
+/** Modelos de mensagem editáveis, com variáveis {{nome}}, {{funcao}}, {{link}}, {{prazo}}… Nunca levam dados pessoais. */
+export const mensagemModelos = pgTable("mensagem_modelos", {
+  id: id(),
+  codigo: text("codigo").notNull().unique(),
+  titulo: text("titulo").notNull(),
+  texto: text("texto").notNull(),
+  ativo: boolean("ativo").default(true).notNull(),
+  atualizadoEm: agora("atualizado_em"),
+  atualizadoPorNome: text("atualizado_por_nome"),
+});
+
+/** Cada mensagem preparada: link criado → WhatsApp aberto → envio confirmado (ou status do provedor, no futuro). */
+export const mensagens = pgTable("mensagens", {
+  id: id(),
+  modeloCodigo: text("modelo_codigo"),
+  canal: text("canal").default("WHATSAPP").notNull(),
+  provedor: text("provedor").default("WA_ME").notNull(),
+  telefone: text("telefone").notNull(),
+  destinatarioNome: text("destinatario_nome").notNull(),
+  texto: text("texto").notNull(),
+  contextoTipo: text("contexto_tipo").notNull(),
+  contextoId: text("contexto_id").notNull(),
+  status: statusMensagemEnum("status").default("CRIADA").notNull(),
+  provedorId: text("provedor_id"),
+  provedorStatus: text("provedor_status"),
+  criadoPorId: text("criado_por_id").references(() => usuarios.id),
+  criadoPorNome: text("criado_por_nome").notNull(),
+  criadoEm: agora("criado_em"),
+  abertaEm: data("aberta_em"),
+  confirmadaEm: data("confirmada_em"),
+  confirmadaPorNome: text("confirmada_por_nome"),
+}, (t) => [index("mensagem_contexto").on(t.contextoTipo, t.contextoId)]);
+
+export const admissoesRel = relations(admissoes, ({ one, many }) => ({
+  pessoa: one(pessoas, { fields: [admissoes.pessoaId], references: [pessoas.id] }),
+  candidatura: one(candidaturas, { fields: [admissoes.candidaturaId], references: [candidaturas.id] }),
+  empresa: one(empresas, { fields: [admissoes.empresaId], references: [empresas.id] }),
+  funcao: one(funcoes, { fields: [admissoes.funcaoId], references: [funcoes.id] }),
+  obra: one(obras, { fields: [admissoes.obraId], references: [obras.id] }),
+  colaborador: one(colaboradores, { fields: [admissoes.colaboradorId], references: [colaboradores.id] }),
+  lider: one(usuarios, { fields: [admissoes.liderId], references: [usuarios.id] }),
+  links: many(admissaoLinks),
+  eventos: many(admissaoEventos),
+  exames: many(examesAdmissionais),
+  documentos: many(documentos),
+}));
+export const admissaoLinksRel = relations(admissaoLinks, ({ one }) => ({ admissao: one(admissoes, { fields: [admissaoLinks.admissaoId], references: [admissoes.id] }) }));
+export const admissaoEventosRel = relations(admissaoEventos, ({ one }) => ({ admissao: one(admissoes, { fields: [admissaoEventos.admissaoId], references: [admissoes.id] }) }));
+export const examesAdmissionaisRel = relations(examesAdmissionais, ({ one }) => ({ admissao: one(admissoes, { fields: [examesAdmissionais.admissaoId], references: [admissoes.id] }) }));

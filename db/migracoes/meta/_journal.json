@@ -99,6 +99,27 @@
       "when": 1796036947579,
       "tag": "0013_dados_pessoas_e_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796049758353,
+      "tag": "0014_etapa2_admissao",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796049774890,
+      "tag": "0015_etapa2_modelos_e_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796049901462,
+      "tag": "0016_admissao_aviso",
+      "breakpoints": true
     }
   ]
 }

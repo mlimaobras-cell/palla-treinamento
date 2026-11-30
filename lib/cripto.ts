@@ -32,6 +32,14 @@ export function cifrarCpf(cpf: string): string {
   return [iv.toString("base64"), c.getAuthTag().toString("base64"), enc.toString("base64")].join(".");
 }
 
+/** Cifra um texto qualquer (ex.: token do link de admissão, para reenviar no WhatsApp sem guardar em claro). */
+export function cifrarTexto(texto: string): string {
+  const iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", chave(), iv);
+  const enc = Buffer.concat([c.update(texto, "utf8"), c.final()]);
+  return [iv.toString("base64"), c.getAuthTag().toString("base64"), enc.toString("base64")].join(".");
+}
+
 export function decifrarCpf(valor: string): string {
   const [iv, tag, enc] = valor.split(".").map((p) => Buffer.from(p, "base64"));
   const d = createDecipheriv("aes-256-gcm", chave(), iv);

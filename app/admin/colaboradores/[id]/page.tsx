@@ -27,6 +27,8 @@ export default async function Colaborador({ params }: { params: Promise<{ id: st
   const { colaborador: c, itens, semaforo, liberacaoAtiva } = await avaliarColaborador(id);
   if (!(await atorVeObra(a, c.obraId))) notFound();
   const usuario = await db.query.usuarios.findFirst({ where: eq(schema.usuarios.colaboradorId, id) });
+  // ASO: categoria restrita (RH e SST); a liderança vê só "apto para a função: sim/não"
+  const veAso = pode(a, "admissao.gerir") || pode(a, "sst.editar");
   const [funcao, funcoes, obras, docs, autorizacoes, matriz, cursos, legado, alocacoes] = await Promise.all([
     db.query.funcoes.findFirst({ where: eq(schema.funcoes.id, c.funcaoId) }),
     db.query.funcoes.findMany({ orderBy: (f, { asc }) => asc(f.ordem) }),
@@ -173,7 +175,12 @@ export default async function Colaborador({ params }: { params: Promise<{ id: st
           <Cartao titulo="Documentos">
             {docs.length === 0 ? <Vazio>Nenhum documento.</Vazio> : (
               <ul className="space-y-3">
-                {docs.map((d) => (
+                {docs.map((d) => d.tipo === "ASO" && !veAso ? (
+                  <li key={d.id} className="rounded-lg border border-linha p-3 text-sm">
+                    <span className="font-medium">ASO</span> · apto para a função: <Selo cor={d.status === "CONFERIDO" && d.asoResultado === "APTO" && !(d.validoAte && d.validoAte < new Date()) ? "verde" : "vermelho"}>{d.status === "CONFERIDO" && d.asoResultado === "APTO" && !(d.validoAte && d.validoAte < new Date()) ? "Sim" : "Não"}</Selo>
+                    <span className="block text-xs text-tinta-suave">Detalhes do ASO: só RH e Segurança do Trabalho.</span>
+                  </li>
+                ) : (
                   <li key={d.id} className="rounded-lg border border-linha p-3 text-sm">
                     <div className="flex items-start justify-between gap-2">
                       <span><span className="font-medium">{TIPO_DOC[d.tipo]}</span> · {d.descricao}

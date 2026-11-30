@@ -66,14 +66,14 @@ export async function linkSenhaPorColaboradorAcao(_: Estado, f: FormData): Promi
 export async function definirMatrizAcao(_: Estado, f: FormData): Promise<Estado> {
   const a = await exigirEquipe("matriz.editar");
   return executar(async () => {
-    const funcaoId = txt(f, "funcaoId");
+    const funcaoId = txt(f, "funcaoId") === "TODAS" ? null : txt(f, "funcaoId");
     const obraId = txt(f, "obraId") || null;
     let n = 0;
     for (const [k, v] of f.entries()) {
       if (!k.startsWith("c_")) continue;
       const cursoId = k.slice(2);
       const valor = String(v);
-      const onde = and(eq(schema.matrizFuncao.funcaoId, funcaoId), eq(schema.matrizFuncao.cursoId, cursoId), obraId ? eq(schema.matrizFuncao.obraId, obraId) : isNull(schema.matrizFuncao.obraId));
+      const onde = and(funcaoId ? eq(schema.matrizFuncao.funcaoId, funcaoId) : isNull(schema.matrizFuncao.funcaoId), eq(schema.matrizFuncao.cursoId, cursoId), obraId ? eq(schema.matrizFuncao.obraId, obraId) : isNull(schema.matrizFuncao.obraId));
       const atual = await db.query.matrizFuncao.findFirst({ where: onde });
       if (!valor) { if (atual) { await db.delete(schema.matrizFuncao).where(eq(schema.matrizFuncao.id, atual.id)); n++; } continue; }
       if (atual?.classificacao === valor) continue;
@@ -81,7 +81,7 @@ export async function definirMatrizAcao(_: Estado, f: FormData): Promise<Estado>
       else await db.insert(schema.matrizFuncao).values({ funcaoId, cursoId, obraId, classificacao: valor as never });
       n++;
     }
-    await auditar(a, "matriz.alterada", "funcao", funcaoId, { obraId, alteracoes: n });
+    await auditar(a, "matriz.alterada", "funcao", funcaoId ?? "TODAS", { obraId, alteracoes: n });
     return n ? `${n} alteração(ões) salva(s). Novas matrículas acontecem no próximo cadastro ou ao reaplicar a matriz.` : "Nada mudou.";
   }, ["/admin/matriz"]);
 }
@@ -243,6 +243,15 @@ export async function validarParametrosAcao(cursoId: string, _: Estado, f: FormD
       validadeOrigem: txt(f, "validadeOrigem") as never,
       normaVersao: txt(f, "normaVersao"),
       modalidade: txt(f, "modalidade") as never,
+      ...(f.has("versao") ? {
+        versao: Math.max(1, Number(txt(f, "versao")) || 1),
+        cargaPratica: txt(f, "cargaPratica") ? Number(txt(f, "cargaPratica").replace(",", ".")) : null,
+        etapaExigida: ["ANTES_DO_INICIO", "ANTES_DA_ATIVIDADE", "APOS_INICIO"].includes(txt(f, "etapaExigida")) ? txt(f, "etapaExigida") : "ANTES_DO_INICIO",
+        atividadesLibera: txt(f, "atividadesLibera") || null,
+        preRequisitosCursos: txt(f, "preRequisitosCursos") ? txt(f, "preRequisitosCursos").split(",").map((x) => x.trim().toUpperCase()).filter(Boolean) : null,
+        referenciaFonte: txt(f, "referenciaFonte") || null,
+        ...(txt(f, "referenciaFonte") ? { referenciaConsultadaEm: new Date() } : {}),
+      } : {}),
     }).where(eq(schema.cursos.id, cursoId));
     await auditar(a, "curso.parametros_alterados", "curso", cursoId, { carga, validade, cargaOrigem: txt(f, "cargaOrigem"), normaVersao: txt(f, "normaVersao") });
     return "Parâmetros atualizados.";
@@ -260,6 +269,19 @@ export async function reemitirCertificadoAcao(certId: string, _: Estado, f: Form
 }
 
 // ------------------------------------------------ acesso: link de nova senha (sem e-mail automático)
+/** Acesso ao portal pelo WhatsApp: cria a conta (se faltar), gera o link de senha e prepara a mensagem. */
+export async function acessoWhatsappAcao(colaboradorId: string, _: Estado, _f: FormData): Promise<Estado> {
+  const a = await exigirEquipe("colaborador.cadastrar");
+  return executar(async () => {
+    const u = await criarAcessoColaborador(a, colaboradorId);
+    const r = await gerarLinkNovaSenha(a, u.id);
+    const c = await db.query.colaboradores.findFirst({ where: eq(schema.colaboradores.id, colaboradorId) });
+    const { prepararMensagem } = await import("@/lib/servicos/mensagens");
+    await prepararMensagem(a, { modelo: "ACESSO_PORTAL", contextoTipo: "COLABORADOR", contextoId: colaboradorId, telefone: c?.telefone, nome: c?.nome ?? r.nome, vars: { link: r.url } });
+    return "Mensagem pronta. Toque em Abrir no WhatsApp.";
+  }, [`/admin/colaboradores/${colaboradorId}`]);
+}
+
 export async function gerarLinkSenhaAcao(colaboradorId: string, _: Estado, _f: FormData): Promise<Estado> {
   const a = await exigirEquipe("colaborador.ver");
   return executar(async () => {

@@ -8,6 +8,7 @@ import { fmtData, fmtHoras, MODALIDADE, ORIGEM, TIPO_CURSO } from "@/lib/formato
 import { pode } from "@/lib/permissoes";
 import { exigirEquipe } from "@/lib/sessao";
 import { aprovarConteudoAcao, validarParametrosAcao } from "../../acoes";
+import { ETAPA_EXIGIDA } from "@/lib/servicos/cronograma";
 
 export default async function CursoAdmin({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -49,6 +50,12 @@ export default async function CursoAdmin({ params }: { params: Promise<{ id: str
                 ["Aptidão no ASO", c.exigeAptidaoAso ?? "—"],
                 ["Projeto pedagógico válido até", fmtData(c.projetoPedagogicoValidoAte)],
                 ["Duração das aulas online", totalMin ? `${totalMin} min` : "—"],
+                ["Versão do treinamento", `v${c.versao}`],
+                ["Carga prática", c.cargaPratica ? `${c.cargaPratica} h` : "—"],
+                ["Quando é exigido", ETAPA_EXIGIDA[c.etapaExigida] ?? c.etapaExigida],
+                ["Atividades que libera", c.atividadesLibera ?? "—"],
+                ["Pré-requisitos (cursos)", c.preRequisitosCursos?.length ? c.preRequisitosCursos.join(", ") : "—"],
+                ["Fonte consultada", c.referenciaFonte ? `${c.referenciaFonte}${c.referenciaConsultadaEm ? ` (consulta em ${fmtData(c.referenciaConsultadaEm)})` : ""}` : "—"],
               ].map(([k, v]) => <div key={k}><dt className="text-xs uppercase tracking-wide text-tinta-suave">{k}</dt><dd className="mt-0.5">{v}</dd></div>)}
             </dl>
             <h3 className="mt-5 text-sm font-semibold">Conteúdo programático</h3>
@@ -129,6 +136,14 @@ export default async function CursoAdmin({ params }: { params: Promise<{ id: str
                 </div>
                 <Campo rotulo="Modalidade"><Selecao name="modalidade" defaultValue={c.modalidade}>{Object.entries(MODALIDADE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Selecao></Campo>
                 <Campo rotulo="Versão da norma conferida" ajuda="Ex.: NR-18 atualizada 2026 (Portaria MTE nº 836/2026), conferida em 10/10/2026"><Entrada name="normaVersao" defaultValue={c.normaVersao} /></Campo>
+                <div className="grid grid-cols-2 gap-2">
+                  <Campo rotulo="Versão do treinamento"><Entrada name="versao" type="number" min={1} defaultValue={c.versao} /></Campo>
+                  <Campo rotulo="Carga prática (h)"><Entrada name="cargaPratica" defaultValue={c.cargaPratica ?? ""} inputMode="decimal" /></Campo>
+                </div>
+                <Campo rotulo="Quando é exigido"><Selecao name="etapaExigida" defaultValue={c.etapaExigida}>{Object.entries(ETAPA_EXIGIDA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Selecao></Campo>
+                <Campo rotulo="Atividades que libera"><Entrada name="atividadesLibera" defaultValue={c.atividadesLibera ?? ""} /></Campo>
+                <Campo rotulo="Pré-requisitos (códigos)" ajuda="Separe por vírgula. Ex.: NR18-BAS, NR35-ALT. O cronograma respeita a ordem."><Entrada name="preRequisitosCursos" defaultValue={c.preRequisitosCursos?.join(", ") ?? ""} /></Campo>
+                <Campo rotulo="Fonte normativa consultada" ajuda="Link ou nome do texto oficial; a data da consulta é gravada ao salvar."><Entrada name="referenciaFonte" defaultValue={c.referenciaFonte ?? ""} /></Campo>
               </Formulario>
             </Cartao>
           )}

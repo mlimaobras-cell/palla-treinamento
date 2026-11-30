@@ -13,10 +13,13 @@ import { avaliarColaborador, SEMAFORO_TEXTO } from "@/lib/servicos/conformidade"
 import { TIPO_EXAME } from "@/lib/servicos/pcmso";
 import { CartaoAdmissao } from "./admissao";
 import { matrizEfetiva } from "@/lib/servicos/cadastro";
+import { mensagensDoContexto } from "@/lib/servicos/mensagens";
+import { MensagensWhatsapp } from "@/components/mensagens-whatsapp";
+import { confirmarMensagemAcao } from "../../admissoes/acoes";
 import { legadoDoColaborador } from "@/lib/servicos/legado";
 import {
   alterarFuncaoObraAcao, aprovarLiberacaoAcao, concederAutorizacaoAcao, conferirDocumentoAcao, enviarDocumentoEquipeAcao,
-  gerarLinkSenhaAcao, liberarReavaliacaoAcao, matricularAvulsoAcao, matricularCondicionalAcao, reaplicarMatrizAcao, registrarAfastamentoAcao, revogarAutorizacaoAcao, revogarLiberacaoAcao,
+  acessoWhatsappAcao, gerarLinkSenhaAcao, liberarReavaliacaoAcao, matricularAvulsoAcao, matricularCondicionalAcao, reaplicarMatrizAcao, registrarAfastamentoAcao, revogarAutorizacaoAcao, revogarLiberacaoAcao,
 } from "../../acoes";
 
 export default async function Colaborador({ params }: { params: Promise<{ id: string }> }) {
@@ -27,6 +30,7 @@ export default async function Colaborador({ params }: { params: Promise<{ id: st
   const { colaborador: c, itens, semaforo, liberacaoAtiva } = await avaliarColaborador(id);
   if (!(await atorVeObra(a, c.obraId))) notFound();
   const usuario = await db.query.usuarios.findFirst({ where: eq(schema.usuarios.colaboradorId, id) });
+  const msgsAcesso = await mensagensDoContexto("COLABORADOR", id);
   // ASO: categoria restrita (RH e SST); a liderança vê só "apto para a função: sim/não"
   const veAso = pode(a, "admissao.gerir") || pode(a, "sst.editar");
   const [funcao, funcoes, obras, docs, autorizacoes, matriz, cursos, legado, alocacoes] = await Promise.all([
@@ -52,6 +56,7 @@ export default async function Colaborador({ params }: { params: Promise<{ id: st
       <div className="mt-2"><TituloPagina titulo={c.nome} subtitulo={`${c.cargo ? `${c.cargo} (${funcao?.nome})` : funcao?.nome} · ${c.obra ? `${c.obra.codigo} — ${c.obra.nome}` : "sem obra"} · CPF ${mascararCpf(c.cpfFinal)}`} acao={<Semaforo valor={semaforo} grande />} /></div>
       {c.dadoFicticio && <div className="mb-4"><Aviso tom="alerta">Registro de teste com dados fictícios.</Aviso></div>}
       <div className="mb-5 flex flex-wrap gap-2">
+        {pode(a, "turma.gerir") && <LinkBotao href={`/admin/colaboradores/${id}/cronograma`}>Cronograma</LinkBotao>}
         <LinkBotao href={`/imprimir/programacao/${id}`} variante="secundario">Programação de treinamento</LinkBotao>
         <LinkBotao href={`/imprimir/cracha/${id}`} variante="secundario">Crachá com QR</LinkBotao>
       </div>
@@ -59,7 +64,11 @@ export default async function Colaborador({ params }: { params: Promise<{ id: st
         <details className="mb-5 rounded-xl border border-linha bg-white px-5 py-3 text-sm">
           <summary className="cursor-pointer font-medium text-palla-azul-escuro">Acesso à plataforma · {usuario ? (usuario.email ?? "entra com o CPF") : "ainda sem acesso"}{usuario && <span className="ml-2 text-xs font-normal text-tinta-suave">último acesso: {usuario.ultimoAcessoEm ? fmtDataHora(usuario.ultimoAcessoEm) : "nunca"}</span>}</summary>
           <p className="mt-2 text-tinta-suave">{usuario ? "Esqueceu a senha? Gere um link e mande para o colaborador (WhatsApp, por exemplo). Ele cria a nova senha pelo celular; o histórico de aulas e avaliações não muda." : "Este colaborador ainda não entra no portal. Gere o link: a conta é criada e ele define a senha pelo celular. Sem e-mail cadastrado, ele entra com o CPF."}</p>
-          <Formulario acao={gerarLinkSenhaAcao.bind(null, id)} rotulo={usuario ? "Gerar link de nova senha" : "Criar acesso e gerar link"} variante="secundario" className="mt-3 space-y-3"><span /></Formulario>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {pode(a, "colaborador.cadastrar") && <Formulario acao={acessoWhatsappAcao.bind(null, id)} rotulo="Enviar acesso pelo WhatsApp" className="">{null}</Formulario>}
+            <Formulario acao={gerarLinkSenhaAcao.bind(null, id)} rotulo={usuario ? "Só gerar o link de nova senha" : "Só criar acesso e gerar link"} variante="secundario" className=""><span /></Formulario>
+          </div>
+          {msgsAcesso.length > 0 && <div className="mt-3"><MensagensWhatsapp mensagens={msgsAcesso.slice(0, 3)} confirmar={confirmarMensagemAcao} /></div>}
         </details>
       )}
 

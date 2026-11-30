@@ -377,6 +377,9 @@ export async function contratar(ator: Ator, admissaoId: string, d: {
   if (marca.length) {
     const { matricularPelaMatriz } = await import("./cadastro");
     cursos = await matricularPelaMatriz(resultado.colaboradorId, ator);
+    // datas sugeridas a partir da data de registro (o RH/SST ajusta depois)
+    const { gerarCronograma, isoDia } = await import("./cronograma");
+    await gerarCronograma(ator, resultado.colaboradorId, isoDia(d.dataRegistro), { somenteSemData: true });
     // próximo exame periódico pelo PCMSO, quando o RH não informou no ASO
     const aso = await db.query.documentos.findFirst({ where: and(eq(schema.documentos.admissaoId, admissaoId), eq(schema.documentos.tipo, "ASO")), orderBy: desc(schema.documentos.enviadoEm) });
     if (aso && !aso.validoAte) {

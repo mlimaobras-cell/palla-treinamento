@@ -38,7 +38,8 @@ export type Permissao =
   | "selecao.decidir"    // mudar a situação da candidatura
   | "questionario.editar" // questionários de seleção (novas versões)
   | "escopo.gerir"       // ampliar o escopo da liderança
-  | "mensagem.editar";   // modelos de mensagem do WhatsApp
+  | "mensagem.editar"    // modelos de mensagem do WhatsApp
+  | "turma.gerir";       // turmas, cronograma e reagendamentos
 
 const MAPA: Record<Perfil, Permissao[]> = {
   ADMIN: [
@@ -46,19 +47,19 @@ const MAPA: Record<Perfil, Permissao[]> = {
     "matriz.editar", "curso.ver", "curso.editar", "certificado.cancelar", "documento.ver",
     "documento.conferir", "autorizacao.conceder", "liberacao.aprovar", "auditoria.ver",
     "sst.ver", "sst.editar", "admissao.gerir", "prazo.ver", "relato.tratar",
-    "selecao.ver", "selecao.decidir", "questionario.editar", "escopo.gerir", "mensagem.editar",
+    "selecao.ver", "selecao.decidir", "questionario.editar", "escopo.gerir", "mensagem.editar", "turma.gerir",
   ],
   RH: ["painel.ver", "colaborador.ver", "colaborador.cadastrar", "obra.gerir", "convite.criar", "curso.ver", "documento.ver",
-    "sst.ver", "admissao.gerir", "prazo.ver", "relato.tratar", "selecao.ver", "selecao.decidir", "questionario.editar", "mensagem.editar"],
+    "sst.ver", "admissao.gerir", "prazo.ver", "relato.tratar", "selecao.ver", "selecao.decidir", "questionario.editar", "mensagem.editar", "turma.gerir"],
   SST: [
     "painel.ver", "colaborador.ver", "convite.criar", "matriz.editar", "curso.ver", "curso.editar",
     "documento.ver", "documento.conferir", "autorizacao.conceder", "liberacao.aprovar", "auditoria.ver",
-    "sst.ver", "sst.editar", "prazo.ver",
+    "sst.ver", "sst.editar", "prazo.ver", "turma.gerir",
   ],
   INSTRUTOR: ["painel.ver", "colaborador.ver", "curso.ver", "pratica.registrar"],
   RESPONSAVEL_TECNICO: [
     "painel.ver", "colaborador.ver", "curso.ver", "curso.editar", "capacitacao.aprovar",
-    "certificado.cancelar", "documento.ver", "auditoria.ver", "sst.ver", "prazo.ver",
+    "certificado.cancelar", "documento.ver", "auditoria.ver", "sst.ver", "prazo.ver", "turma.gerir",
   ],
   GESTOR_OBRA: ["painel.ver", "colaborador.ver", "curso.ver", "liberacao.aprovar", "sst.ver", "prazo.ver"],
   COLABORADOR: [],

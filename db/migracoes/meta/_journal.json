@@ -120,6 +120,20 @@
       "when": 1796049901462,
       "tag": "0016_admissao_aviso",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796053304264,
+      "tag": "0017_etapa3_turmas_cronograma",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796053674689,
+      "tag": "0018_etapa3_rls_e_mensagens",
+      "breakpoints": true
     }
   ]
 }

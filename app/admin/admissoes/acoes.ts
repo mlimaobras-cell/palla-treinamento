@@ -140,7 +140,7 @@ export async function cancelarAcao(admissaoId: string, _: Estado, f: FormData): 
 
 export async function confirmarMensagemAcao(id: string, _: Estado, _f: FormData): Promise<Estado> {
   const a = await exigirEquipe();
-  return executar(async () => { await confirmarEnvio(a, id); return "Envio confirmado."; }, [BASE, "/admin/selecao"]);
+  return executar(async () => { await confirmarEnvio(a, id); return "Envio confirmado."; }, [BASE, "/admin/selecao", "/admin/colaboradores", "/admin/turmas"]);
 }
 
 export async function mensagemCandidatoAcao(candidaturaId: string, _: Estado, _f: FormData): Promise<Estado> {

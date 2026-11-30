@@ -15,4 +15,4 @@ export async function middleware(req: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/admin/:path*", "/colaborador/:path*", "/candidato/:path*", "/api/candidatura/:path*", "/api/certificados/:path*", "/api/documentos/:path*", "/api/sst/:path*", "/api/mensagens/:path*", "/imprimir/:path*"] };
+export const config = { matcher: ["/admin/:path*", "/colaborador/:path*", "/candidato/:path*", "/api/candidatura/:path*", "/api/certificados/:path*", "/api/documentos/:path*", "/api/sst/:path*", "/api/mensagens/:path*", "/api/turmas/:path*", "/imprimir/:path*"] };

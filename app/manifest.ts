@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Grupo Palla | Treinamento e Integração",
-    short_name: "Palla Treinamento",
+    name: "Portal Grupo Palla",
+    short_name: "Portal Palla",
     description: "Integração, treinamentos, avaliações e certificados das equipes da Palla Construções.",
     id: "/",
     start_url: "/",

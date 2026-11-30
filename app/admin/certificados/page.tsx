@@ -8,6 +8,7 @@ import { fmtData } from "@/lib/formato";
 import { pode } from "@/lib/permissoes";
 import { exigirEquipe } from "@/lib/sessao";
 import { cancelarCertificadoAcao, reemitirCertificadoAcao } from "../acoes";
+import { todosLegado } from "@/lib/servicos/legado";
 
 export const metadata = { title: "Certificados" };
 
@@ -63,6 +64,27 @@ export default async function Certificados({ searchParams }: { searchParams: Pro
           </Tabela>
         )}
       </Cartao>
+      <LegadoLista />
     </>
+  );
+}
+
+async function LegadoLista() {
+  const l = await todosLegado();
+  if (!l.length) return null;
+  return (
+    <Cartao titulo={`Emitidos no sistema anterior — PALLA Certificados (${l.length})`} className="mt-5">
+      <Tabela cabecalho={["Código", "Participante", "Treinamento", "Conclusão", "Situação"]}>
+        {l.map((c) => (
+          <tr key={c.id} className="hover:bg-slate-50">
+            <td className="px-5 py-2.5 font-mono text-xs"><Link href={`/verificar/${c.codigo}`} target="_blank" className="text-palla-azul hover:underline">{c.codigo}</Link></td>
+            <td className="px-5">{c.colaboradorId ? <Link href={`/admin/colaboradores/${c.colaboradorId}`} className="font-medium text-palla-azul hover:underline">{c.participante}</Link> : c.participante}</td>
+            <td className="px-5">{c.cursoNome}</td>
+            <td className="px-5">{c.dataConclusao ? fmtData(new Date(`${c.dataConclusao}T12:00:00`)) : "—"}</td>
+            <td className="px-5"><Selo cor={c.status === "EMITIDO" ? "verde" : "vermelho"}>{c.status === "EMITIDO" ? "Válido" : c.status === "REVOGADO" ? "Revogado" : "Substituído"}</Selo></td>
+          </tr>
+        ))}
+      </Tabela>
+    </Cartao>
   );
 }

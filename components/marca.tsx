@@ -9,7 +9,7 @@ export function CabecalhoPublico() {
       <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
         <Marca className="h-8" />
         <span className="text-right text-xs font-semibold uppercase tracking-wider text-palla-azul-escuro">
-          Grupo Palla<br /><span className="font-normal normal-case tracking-normal text-tinta-suave">Treinamento e Integração</span>
+          Grupo Palla<br /><span className="font-normal normal-case tracking-normal text-tinta-suave">Portal de Treinamento e Certificação</span>
         </span>
       </div>
     </header>

@@ -12,6 +12,7 @@ import { avaliarColaborador, SEMAFORO_TEXTO } from "@/lib/servicos/conformidade"
 import { TIPO_EXAME } from "@/lib/servicos/pcmso";
 import { CartaoAdmissao } from "./admissao";
 import { matrizEfetiva } from "@/lib/servicos/cadastro";
+import { legadoDoColaborador } from "@/lib/servicos/legado";
 import {
   alterarFuncaoObraAcao, aprovarLiberacaoAcao, concederAutorizacaoAcao, conferirDocumentoAcao, enviarDocumentoEquipeAcao,
   gerarLinkSenhaAcao, liberarReavaliacaoAcao, matricularAvulsoAcao, matricularCondicionalAcao, reaplicarMatrizAcao, registrarAfastamentoAcao, revogarAutorizacaoAcao, revogarLiberacaoAcao,
@@ -25,7 +26,7 @@ export default async function Colaborador({ params }: { params: Promise<{ id: st
   const { colaborador: c, itens, semaforo, liberacaoAtiva } = await avaliarColaborador(id);
   if (a.perfil === "GESTOR_OBRA" && c.obra?.gestorId !== a.id) notFound();
   const usuario = await db.query.usuarios.findFirst({ where: eq(schema.usuarios.colaboradorId, id) });
-  const [funcao, funcoes, obras, docs, autorizacoes, matriz, cursos] = await Promise.all([
+  const [funcao, funcoes, obras, docs, autorizacoes, matriz, cursos, legado] = await Promise.all([
     db.query.funcoes.findFirst({ where: eq(schema.funcoes.id, c.funcaoId) }),
     db.query.funcoes.findMany({ orderBy: (f, { asc }) => asc(f.ordem) }),
     db.query.obras.findMany(),
@@ -33,6 +34,7 @@ export default async function Colaborador({ params }: { params: Promise<{ id: st
     db.query.autorizacoes.findMany({ where: eq(schema.autorizacoes.colaboradorId, id), with: { concedidaPor: true } }),
     matrizEfetiva(c.funcaoId, c.obraId),
     db.query.cursos.findMany({ where: eq(schema.cursos.ativo, true), orderBy: (k, { asc }) => asc(k.ordem) }),
+    legadoDoColaborador(id),
   ]);
   const mats = c.matriculas.filter((m) => m.status !== "CANCELADA").sort((x, y) => x.curso.ordem - y.curso.ordem);
   const condicionais = matriz.filter((l) => l.classificacao === "CONDICIONAL" && !mats.some((m) => m.cursoId === l.cursoId));
@@ -43,7 +45,7 @@ export default async function Colaborador({ params }: { params: Promise<{ id: st
   return (
     <>
       <Link href="/admin/colaboradores" className="text-sm font-medium text-palla-azul">← Colaboradores</Link>
-      <div className="mt-2"><TituloPagina titulo={c.nome} subtitulo={`${funcao?.nome} · ${c.obra ? `${c.obra.codigo} — ${c.obra.nome}` : "sem obra"} · CPF ${mascararCpf(c.cpfFinal)}`} acao={<Semaforo valor={semaforo} grande />} /></div>
+      <div className="mt-2"><TituloPagina titulo={c.nome} subtitulo={`${c.cargo ? `${c.cargo} (${funcao?.nome})` : funcao?.nome} · ${c.obra ? `${c.obra.codigo} — ${c.obra.nome}` : "sem obra"} · CPF ${mascararCpf(c.cpfFinal)}`} acao={<Semaforo valor={semaforo} grande />} /></div>
       {c.dadoFicticio && <div className="mb-4"><Aviso tom="alerta">Registro de teste com dados fictícios.</Aviso></div>}
       <div className="mb-5 flex flex-wrap gap-2">
         <LinkBotao href={`/imprimir/programacao/${id}`} variante="secundario">Programação de treinamento</LinkBotao>
@@ -134,6 +136,25 @@ export default async function Colaborador({ params }: { params: Promise<{ id: st
         </div>
 
         <div className="space-y-5">
+          {legado.length > 0 && (
+            <Cartao titulo={`Certificados do sistema anterior (${legado.length})`}>
+              <ul className="divide-y divide-linha text-sm">
+                {legado.map((l) => (
+                  <li key={l.id} className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                    <div className="min-w-0">
+                      <p className="font-medium">{l.cursoNome}</p>
+                      <p className="text-xs text-tinta-suave">{l.codigo} · concluído {l.dataConclusao ? fmtData(new Date(`${l.dataConclusao}T12:00:00`)) : "—"}{l.proximaReciclagem ? ` · reciclagem ${fmtData(new Date(`${l.proximaReciclagem}T12:00:00`))}` : ""}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Selo cor={l.status === "EMITIDO" ? "verde" : "vermelho"}>{l.status === "EMITIDO" ? "Válido" : l.status === "REVOGADO" ? "Revogado" : "Substituído"}</Selo>
+                      <Link href={`/verificar/${l.codigo}`} target="_blank" className="text-xs font-semibold text-palla-azul hover:underline">Verificar</Link>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-xs text-tinta-suave">Emitidos no PALLA Certificados. Para valerem na trilha atual, registre a equivalência ou refaça a capacitação pela matriz.</p>
+            </Cartao>
+          )}
           <Cartao titulo="Documentos">
             {docs.length === 0 ? <Vazio>Nenhum documento.</Vazio> : (
               <ul className="space-y-3">

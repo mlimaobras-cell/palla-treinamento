@@ -8,18 +8,23 @@ import { exigir, type Ator } from "@/lib/permissoes";
 
 export const VERSAO_AVISO_PRIVACIDADE = "2026-10";
 
-/** Matriz efetiva de uma função numa obra: padrão + ajustes da obra (ajuste da obra prevalece). */
+/**
+ * Matriz efetiva em 3 níveis. Precedência (o mais específico vale): todos os funcionários → função →
+ * obra (todas as funções) → obra + função. `nivel` diz de onde veio cada curso.
+ */
 export async function matrizEfetiva(funcaoId: string, obraId: string | null) {
   const linhas = await db.query.matrizFuncao.findMany({
     where: and(
-      eq(schema.matrizFuncao.funcaoId, funcaoId),
+      or(isNull(schema.matrizFuncao.funcaoId), eq(schema.matrizFuncao.funcaoId, funcaoId)),
       obraId ? or(isNull(schema.matrizFuncao.obraId), eq(schema.matrizFuncao.obraId, obraId)) : isNull(schema.matrizFuncao.obraId),
     ),
     with: { curso: true },
   });
-  const porCurso = new Map<string, (typeof linhas)[number]>();
-  for (const l of linhas.filter((l) => !l.obraId)) porCurso.set(l.cursoId, l);
-  for (const l of linhas.filter((l) => l.obraId)) porCurso.set(l.cursoId, l);
+  type Nivel = "TODOS" | "FUNCAO" | "OBRA" | "OBRA_FUNCAO";
+  const nivelDe = (l: (typeof linhas)[number]): Nivel => (l.obraId ? (l.funcaoId ? "OBRA_FUNCAO" : "OBRA") : l.funcaoId ? "FUNCAO" : "TODOS");
+  const ordem: Nivel[] = ["TODOS", "FUNCAO", "OBRA", "OBRA_FUNCAO"];
+  const porCurso = new Map<string, (typeof linhas)[number] & { nivel: Nivel }>();
+  for (const n of ordem) for (const l of linhas.filter((x) => nivelDe(x) === n)) porCurso.set(l.cursoId, { ...l, nivel: n });
   return [...porCurso.values()]
     .filter((l) => l.curso.ativo)
     .sort((a, b) => a.curso.ordem - b.curso.ordem);

@@ -141,6 +141,8 @@ export const colaboradores = pgTable("colaboradores", {
   crachaLegadoToken: text("cracha_legado_token").unique(),
   // admissão que gerou (ou vinculou) este vínculo: único, para a contratação nunca duplicar o funcionário
   admissaoId: text("admissao_id").unique(),
+  // início previsto na obra: o cronograma avisa o que não fica pronto antes dele
+  inicioObraPrevisto: data("inicio_obra_previsto"),
   criadoEm: agora("criado_em"),
   dadoFicticio: boolean("dado_ficticio").default(false).notNull(),
 });
@@ -224,6 +226,14 @@ export const cursos = pgTable("cursos", {
   ativo: boolean("ativo").default(true).notNull(),
   ordem: integer("ordem").default(0).notNull(),
   responsavelTecnicoId: text("responsavel_tecnico_id").references(() => usuarios.id),
+  // Etapa 3: versão do treinamento, carga prática, etapa em que é exigido, atividades que libera, pré-requisitos e fonte normativa
+  versao: integer("versao").default(1).notNull(),
+  cargaPratica: real("carga_pratica"),
+  etapaExigida: text("etapa_exigida").default("ANTES_DO_INICIO").notNull(), // ANTES_DO_INICIO | ANTES_DA_ATIVIDADE | APOS_INICIO
+  atividadesLibera: text("atividades_libera"),
+  preRequisitosCursos: jsonb("pre_requisitos_cursos").$type<string[] | null>(),
+  referenciaFonte: text("referencia_fonte"),
+  referenciaConsultadaEm: data("referencia_consultada_em"),
 });
 
 export const capitulos = pgTable("capitulos", {
@@ -270,7 +280,8 @@ export const questoes = pgTable("questoes", {
 
 export const matrizFuncao = pgTable("matriz_funcao", {
   id: id(),
-  funcaoId: text("funcao_id").notNull().references(() => funcoes.id, { onDelete: "cascade" }),
+  // matriz em 3 níveis: função nula = vale para todas as funções (sem obra: todos os funcionários; com obra: todos os alocados nela)
+  funcaoId: text("funcao_id").references(() => funcoes.id, { onDelete: "cascade" }),
   cursoId: text("curso_id").notNull().references(() => cursos.id, { onDelete: "cascade" }),
   obraId: text("obra_id").references(() => obras.id, { onDelete: "cascade" }),
   classificacao: classificacaoEnum("classificacao").notNull(),
@@ -292,6 +303,9 @@ export const matriculas = pgTable("matriculas", {
   validoAte: data("valido_ate"),
   reavaliacaoLiberadaEm: data("reavaliacao_liberada_em"),
   observacao: text("observacao"),
+  // cronograma: data prevista (sugerida pelo sistema e ajustada pelo RH/SST)
+  previstoInicio: data("previsto_inicio"),
+  previstoFim: data("previsto_fim"),
 }, (t) => [index("matricula_colab").on(t.colaboradorId)]);
 
 export const progressoAulas = pgTable("progresso_aulas", {
@@ -887,6 +901,8 @@ export const matriculasRel = relations(matriculas, ({ one, many }) => ({
   tentativas: many(tentativas),
   praticas: many(registrosPraticos),
   certificados: many(certificados),
+  participacoes: many(participacoes),
+  reagendamentos: many(reagendamentos),
 }));
 export const progressoRel = relations(progressoAulas, ({ one }) => ({
   matricula: one(matriculas, { fields: [progressoAulas.matriculaId], references: [matriculas.id] }),
@@ -1255,3 +1271,62 @@ export const admissoesRel = relations(admissoes, ({ one, many }) => ({
 export const admissaoLinksRel = relations(admissaoLinks, ({ one }) => ({ admissao: one(admissoes, { fields: [admissaoLinks.admissaoId], references: [admissoes.id] }) }));
 export const admissaoEventosRel = relations(admissaoEventos, ({ one }) => ({ admissao: one(admissoes, { fields: [admissaoEventos.admissaoId], references: [admissoes.id] }) }));
 export const examesAdmissionaisRel = relations(examesAdmissionais, ({ one }) => ({ admissao: one(admissoes, { fields: [examesAdmissionais.admissaoId], references: [admissoes.id] }) }));
+
+// ---------------------------------------------------------------- Etapa 3: turmas, participações e reagendamentos
+
+export const turmas = pgTable("turmas", {
+  id: id(),
+  cursoId: text("curso_id").notNull().references(() => cursos.id),
+  cursoVersao: integer("curso_versao").default(1).notNull(),
+  inicio: data("inicio").notNull(),
+  fim: data("fim").notNull(),
+  local: text("local").notNull(),
+  instrutorId: text("instrutor_id").references(() => usuarios.id),
+  obraId: text("obra_id").references(() => obras.id),
+  vagas: integer("vagas"),
+  instrucoes: text("instrucoes"),
+  status: text("status").default("PLANEJADA").notNull(), // PLANEJADA | REALIZADA | CANCELADA
+  listaAssinadaPath: text("lista_assinada_path"),
+  listaAssinadaEm: data("lista_assinada_em"),
+  criadoPorId: text("criado_por_id").references(() => usuarios.id),
+  criadoEm: agora("criado_em"),
+}, (t) => [index("turma_inicio").on(t.inicio)]);
+
+/** Participação na turma: presença e nota. A prática continua validada pelo registro prático do instrutor. */
+export const participacoes = pgTable("participacoes", {
+  id: id(),
+  turmaId: text("turma_id").notNull().references(() => turmas.id, { onDelete: "cascade" }),
+  matriculaId: text("matricula_id").notNull().references(() => matriculas.id, { onDelete: "cascade" }),
+  presenca: text("presenca"), // PRESENTE | AUSENTE
+  nota: integer("nota"),
+  registradoPorNome: text("registrado_por_nome"),
+  registradoEm: data("registrado_em"),
+  criadoEm: agora("criado_em"),
+}, (t) => [uniqueIndex("participacao_unica").on(t.turmaId, t.matriculaId)]);
+
+export const reagendamentos = pgTable("reagendamentos", {
+  id: id(),
+  matriculaId: text("matricula_id").notNull().references(() => matriculas.id, { onDelete: "cascade" }),
+  deInicio: data("de_inicio"),
+  deFim: data("de_fim"),
+  paraInicio: data("para_inicio"),
+  paraFim: data("para_fim"),
+  motivo: text("motivo").notNull(),
+  porNome: text("por_nome").notNull(),
+  porUsuarioId: text("por_usuario_id"),
+  em: agora("em"),
+});
+
+export const turmasRel = relations(turmas, ({ one, many }) => ({
+  curso: one(cursos, { fields: [turmas.cursoId], references: [cursos.id] }),
+  instrutor: one(usuarios, { fields: [turmas.instrutorId], references: [usuarios.id] }),
+  obra: one(obras, { fields: [turmas.obraId], references: [obras.id] }),
+  participacoes: many(participacoes),
+}));
+export const participacoesRel = relations(participacoes, ({ one }) => ({
+  turma: one(turmas, { fields: [participacoes.turmaId], references: [turmas.id] }),
+  matricula: one(matriculas, { fields: [participacoes.matriculaId], references: [matriculas.id] }),
+}));
+export const reagendamentosRel = relations(reagendamentos, ({ one }) => ({
+  matricula: one(matriculas, { fields: [reagendamentos.matriculaId], references: [matriculas.id] }),
+}));

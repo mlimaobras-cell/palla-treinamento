@@ -19,10 +19,11 @@ export const GRUPOS: GrupoMenu[] = [
     { href: "/admin/acessos", rotulo: "Acessos e avisos", icone: "acessos", p: "colaborador.ver" },
   ] },
   { titulo: "Treinamentos", itens: [
-    { href: "/admin/matriz", rotulo: "Matriz por função", icone: "matriz", p: "curso.ver" },
+    { href: "/admin/matriz", rotulo: "Matriz de treinamentos", icone: "matriz", p: "curso.ver" },
     { href: "/admin/cursos", rotulo: "Cursos", icone: "cursos", p: "curso.ver" },
     { href: "/admin/videos", rotulo: "Vídeos", icone: "videos", p: "curso.ver" },
-    { href: "/admin/praticas", rotulo: "Turmas e práticas", icone: "praticas", p: "pratica.registrar" },
+    { href: "/admin/turmas", rotulo: "Turmas", icone: "praticas", p: "turma.gerir" },
+    { href: "/admin/praticas", rotulo: "Registro de práticas", icone: "praticas", p: "pratica.registrar" },
     { href: "/admin/resultados", rotulo: "Resultados das provas", icone: "resultados", p: "colaborador.ver" },
   ] },
   { titulo: "Certificação", itens: [

@@ -10,6 +10,8 @@ type CursoSeed = {
   modalidade: "EAD" | "SEMIPRESENCIAL" | "PRESENCIAL"; exigePratica: boolean; praticaDescricao?: string;
   exigeAutorizacao?: string; exigeAptidaoAso?: string; requisitosInstrutor?: string; observacaoLegal?: string;
   notaMinima?: number; exigeDiagnostica?: boolean;
+  cargaPratica?: number | null; etapaExigida?: "ANTES_DO_INICIO" | "ANTES_DA_ATIVIDADE" | "APOS_INICIO"; atividadesLibera?: string;
+  preRequisitosCursos?: string[]; referenciaFonte?: string; referenciaConsultadaEm?: Date;
 };
 
 export const cursosSeed: CursoSeed[] = [
@@ -235,6 +237,30 @@ export const cursosSeed: CursoSeed[] = [
     validadeObservacao: "Periódico anual de 8 h (NR-33, Anexo III).",
     modalidade: "PRESENCIAL", exigePratica: true, praticaDescricao: "No mínimo 50% da carga em atividades práticas (Anexo III, 1.2).",
     exigeAutorizacao: "Supervisor de entrada em espaço confinado (NR-33)", exigeAptidaoAso: "confinado",
+  },
+  {
+    // Exemplo (pendente de validação SST). A NR-34 é a norma da indústria naval; aqui entra como exigência de cliente
+    // (ex.: obra da contratante que adota o curso de trabalho a quente da NR-34 como referência).
+    codigo: "NR34-TQ", titulo: "Segurança para trabalhos a quente (referência NR-34)", tipo: "LEGAL",
+    normaReferencia: "NR-34, item 34.5 e Anexo I, item 4 (Curso Básico de Segurança para Trabalhos a Quente)",
+    normaVersao: "Anexo I incluído pela Portaria MTE nº 1.897/2013; NR-34 revisada em 2022 — conferir o texto vigente",
+    objetivo: "Capacitar para soldagem, goivagem, esmerilhamento e corte com controle das fontes de ignição.",
+    publicoAlvo: "Soldadores e demais trabalhadores que executam trabalho a quente, quando a obra ou a contratante exigir.",
+    preRequisitos: "NR18-BAS concluído.",
+    conteudoProgramatico: [
+      "Módulo geral: estudo do item 34.5 e identificação de perigos e análise de riscos",
+      "Permissão de trabalho a quente, inspeção da área e vigia de incêndio",
+      "Módulo específico (solda): riscos e formas de prevenção",
+      "Prevenção e combate a princípios de incêndio",
+    ],
+    cargaHoraria: 8, cargaOrigem: "A_VALIDAR", validadeMeses: null, validadeOrigem: "A_VALIDAR",
+    validadeObservacao: "Periodicidade a definir pela SST conforme o texto vigente e a exigência da contratante.",
+    modalidade: "PRESENCIAL", exigePratica: true, praticaDescricao: "Módulo específico com prática supervisionada.",
+    observacaoLegal: "Pendente de validação SST. Carga de 8 h (4 h geral + 4 h por modalidade) segundo o Anexo I, item 4, na redação da Portaria MTE nº 1.897/2013.",
+    cargaPratica: 4, etapaExigida: "ANTES_DA_ATIVIDADE", atividadesLibera: "Trabalho a quente (solda, corte, esmerilhamento)",
+    preRequisitosCursos: ["NR18-BAS"],
+    referenciaFonte: "gov.br/trabalho-e-emprego — Portaria MTE nº 1.897/2013 (altera a NR-34) e NR-34 atualizada 2022",
+    referenciaConsultadaEm: new Date("2026-11-30T12:00:00Z"),
   },
   ...[
     ["PAL-51", "Montagem de estruturas metálicas", 8, ["Recebimento de materiais", "Identificação de peças", "Conferência de desenhos", "Armazenamento", "Planejamento de montagem", "Sequência executiva", "Estabilidade provisória", "Içamento", "Posicionamento", "Alinhamento e nivelamento", "Ligações parafusadas", "Soldagem", "Inspeção", "Liberação das etapas"], "Montagem acompanhada na frente de serviço.", "Complementa ABNT NBR 8800 (referência técnica)."],

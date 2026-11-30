@@ -15,6 +15,7 @@
     "usuario:criar": "tsx scripts/criar-usuario.ts",
     "test:etapa1": "tsx scripts/teste-etapa1.ts",
     "test:etapa2": "tsx scripts/teste-etapa2.ts",
+    "test:etapa3": "tsx scripts/teste-etapa3.ts",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

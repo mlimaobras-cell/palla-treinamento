@@ -6,6 +6,8 @@ import { CLASSIFICACAO, fmtData, fmtHoras, MODALIDADE, STATUS_MATRICULA } from "
 import { exigirColaborador } from "@/lib/sessao";
 import { atualizarVencidos, certificadosDoColaborador } from "@/lib/servicos/certificacao";
 import { avaliarColaborador } from "@/lib/servicos/conformidade";
+import { cronogramaDoColaborador } from "@/lib/servicos/cronograma";
+import { fmtDataHora } from "@/lib/formato";
 import { registrarCienciaAcao } from "./acoes";
 
 export const metadata = { title: "Minha trilha" };
@@ -24,6 +26,7 @@ export default async function PainelColaborador({ searchParams }: { searchParams
   const exigidas = ativas.filter((m) => m.classificacao !== "RECOMENDADO");
   const recomendadas = ativas.filter((m) => m.classificacao === "RECOMENDADO");
   const certs = await certificadosDoColaborador(c.id);
+  const agenda = (await cronogramaDoColaborador(c.id)).linhas.filter((l) => l.pendente && l.m.previstoInicio && l.m.classificacao !== "RECOMENDADO");
 
   const pct = (m: (typeof ativas)[number]) => {
     if (m.status === "CAPACITADO") return 100;
@@ -89,6 +92,21 @@ export default async function PainelColaborador({ searchParams }: { searchParams
           {pendPratica.length > 0 && <Aviso tom="alerta"><strong>Etapas presenciais pendentes:</strong> {pendPratica.map((m) => m.curso.titulo).join(", ")}. A SST vai agendar com você.</Aviso>}
         </div>
       )}
+
+      <Cartao titulo="Minha agenda de treinamentos">
+        {agenda.length === 0 ? <Vazio>Sem datas marcadas no momento.</Vazio> : (
+          <ol className="space-y-3">
+            {agenda.map((l) => (
+              <li key={l.m.id} className="rounded-xl border border-linha p-3 text-sm">
+                <p className="font-semibold">{fmtDataHora(l.m.previstoInicio)} · {l.curso.titulo}</p>
+                <p className="text-xs text-tinta-suave">até {fmtDataHora(l.m.previstoFim)} · {MODALIDADE[l.curso.modalidade]}{l.turma ? ` · ${l.turma.local}` : ""}{l.turma?.instrutor ? ` · instrutor ${l.turma.instrutor.nome}` : ""}</p>
+                {l.turma?.instrucoes && <p className="mt-1 rounded-lg bg-palla-azul-claro p-2 text-xs">{l.turma.instrucoes}</p>}
+                {l.pratica === "PENDENTE" && <p className="mt-1 text-xs text-amber-700">Tem parte prática presencial: o certificado só sai depois dela.</p>}
+              </li>
+            ))}
+          </ol>
+        )}
+      </Cartao>
 
       <Cartao titulo={`Cursos obrigatórios da função (${exigidas.length})`}>
         <ul className="space-y-3">

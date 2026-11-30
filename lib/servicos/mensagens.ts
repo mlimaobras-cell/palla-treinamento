@@ -9,11 +9,11 @@ import { auditar } from "@/lib/auditoria";
 import { exigir, type Ator, type Permissao } from "@/lib/permissoes";
 
 /** Variáveis aceitas nos modelos. */
-export const VARIAVEIS = ["nome", "funcao", "link", "prazo", "data", "clinica", "endereco", "obra"] as const;
+export const VARIAVEIS = ["nome", "funcao", "link", "prazo", "data", "clinica", "endereco", "obra", "curso", "local"] as const;
 export type Variaveis = Partial<Record<(typeof VARIAVEIS)[number], string>>;
 
 /** Quem pode preparar/confirmar mensagens em cada contexto. */
-const PERMISSAO_CONTEXTO: Record<string, Permissao> = { ADMISSAO: "admissao.gerir", CANDIDATURA: "selecao.decidir" };
+const PERMISSAO_CONTEXTO: Record<string, Permissao> = { ADMISSAO: "admissao.gerir", CANDIDATURA: "selecao.decidir", COLABORADOR: "colaborador.cadastrar", TURMA: "turma.gerir" };
 
 export interface ProvedorWhatsapp {
   nome: string;

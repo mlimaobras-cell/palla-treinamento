@@ -25,18 +25,25 @@ export default async function Matriz({ searchParams }: { searchParams: Promise<{
     db.query.obras.findMany(),
     db.query.matrizFuncao.findMany({ where: f.obra ? eq(schema.matrizFuncao.obraId, f.obra) : isNull(schema.matrizFuncao.obraId) }),
   ]);
-  const valor = (fu: string, cu: string) => linhas.find((l) => l.funcaoId === fu && l.cursoId === cu)?.classificacao;
-  const funcaoSel = funcoes.find((x) => x.id === f.funcao);
+  const valor = (fu: string | null, cu: string) => linhas.find((l) => l.funcaoId === fu && l.cursoId === cu)?.classificacao;
+  // linha "todas as funções": nível "todos os funcionários" na matriz padrão, ou "todos os alocados" na obra
+  const obraSel = obras.find((o) => o.id === f.obra);
+  const todas = { id: "TODAS", nome: obraSel ? `Todos os alocados na obra ${obraSel.codigo}` : "Todos os funcionários" };
+  const linhasTabela = [todas, ...funcoes];
+  const funcaoSel = linhasTabela.find((x) => x.id === f.funcao);
+  const idReal = (id: string) => (id === "TODAS" ? null : id);
   const editar = pode(a, "matriz.editar");
 
   return (
     <>
-      <TituloPagina titulo="Matriz de treinamentos por função" subtitulo="O = obrigatório por exposição · I = interno Palla · R = recomendado · C = condicional (só se a atividade existir)" />
+      <TituloPagina titulo="Matriz de treinamentos" subtitulo="3 níveis: todos os funcionários, por função e por obra (todos os alocados ou só uma função). O = obrigatório · I = interno Palla · R = recomendado · C = condicional" />
       <form className="mb-4 flex flex-wrap gap-2">
         <Selecao name="obra" defaultValue={f.obra ?? ""} className="max-w-xs" aria-label="Matriz"><option value="">Matriz padrão</option>{obras.map((o) => <option key={o.id} value={o.id}>Ajustes da obra {o.codigo}</option>)}</Selecao>
         <Botao type="submit" variante="secundario">Ver</Botao>
       </form>
-      {f.obra && <div className="mb-4"><Aviso tom="info">Ajustes da obra prevalecem sobre a matriz padrão. Células vazias seguem a matriz padrão.</Aviso></div>}
+      {f.obra
+        ? <div className="mb-4"><Aviso tom="info">Ajustes da obra prevalecem sobre a matriz padrão. A primeira linha vale para todos os alocados na obra (ex.: exigência da contratante); as demais, só para a função. Células vazias seguem a matriz padrão.</Aviso></div>
+        : <div className="mb-4"><Aviso tom="info">A primeira linha vale para todos os funcionários, de qualquer função. A linha da função prevalece sobre ela.</Aviso></div>}
       <Cartao>
         <div className="-m-5 overflow-x-auto">
           <table className="text-xs">
@@ -47,13 +54,13 @@ export default async function Matriz({ searchParams }: { searchParams: Promise<{
               </tr>
             </thead>
             <tbody className="divide-y divide-linha">
-              {funcoes.map((fu) => (
-                <tr key={fu.id} className={fu.id === f.funcao ? "bg-palla-azul-claro/50" : ""}>
+              {linhasTabela.map((fu) => (
+                <tr key={fu.id} className={fu.id === f.funcao ? "bg-palla-azul-claro/50" : fu.id === "TODAS" ? "bg-slate-50 font-semibold" : ""}>
                   <td className="sticky left-0 z-10 bg-white px-4 py-2 text-sm">
                     {editar ? <a href={`?funcao=${fu.id}${f.obra ? `&obra=${f.obra}` : ""}`} className="font-medium text-palla-azul hover:underline">{fu.nome}</a> : fu.nome}
                   </td>
                   {cursos.map((c) => {
-                    const v = valor(fu.id, c.id);
+                    const v = valor(idReal(fu.id), c.id);
                     return <td key={c.id} className="px-1 py-2 text-center">{v ? <span className={`inline-grid h-6 w-6 place-items-center rounded font-bold ${SIGLA[v].c}`} title={`${CLASSIFICACAO[v]} · ${c.titulo}`}>{SIGLA[v].s}</span> : <span className="text-slate-300">·</span>}</td>;
                   })}
                 </tr>
@@ -72,8 +79,8 @@ export default async function Matriz({ searchParams }: { searchParams: Promise<{
               {cursos.map((c) => (
                 <label key={c.id} className="flex items-center justify-between gap-2 rounded-lg border border-linha p-2 text-sm">
                   <span className="min-w-0"><span className="font-mono text-xs text-tinta-suave">{c.codigo}</span><span className="block truncate">{c.titulo}</span></span>
-                  <Selecao name={`c_${c.id}`} defaultValue={valor(funcaoSel.id, c.id) ?? ""} className="!w-36 !py-1.5 text-xs">
-                    <option value="">{f.obra ? "Seguir padrão" : "Não se aplica"}</option>
+                  <Selecao name={`c_${c.id}`} defaultValue={valor(idReal(funcaoSel.id), c.id) ?? ""} className="!w-36 !py-1.5 text-xs">
+                    <option value="">{f.obra || funcaoSel.id !== "TODAS" ? "Seguir o nível acima" : "Não se aplica"}</option>
                     {Object.entries(CLASSIFICACAO).map(([k, r]) => <option key={k} value={k}>{r}</option>)}
                   </Selecao>
                 </label>

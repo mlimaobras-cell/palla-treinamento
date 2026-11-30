@@ -1,3 +1,4 @@
+import { atorVeObra, obrasVisiveis } from "@/lib/servicos/escopo";
 import { and, eq, isNull } from "drizzle-orm";
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -165,7 +166,7 @@ export async function aprovarLiberacao(ator: Ator, colaboradorId: string, observ
   exigir(ator, "liberacao.aprovar");
   const { colaborador, semaforo, liberacaoAtiva } = await avaliarColaborador(colaboradorId);
   if (!colaborador.obraId) throw new Error("Colaborador sem obra definida.");
-  if (ator.perfil === "GESTOR_OBRA" && colaborador.obra?.gestorId !== ator.id) {
+  if (!(await atorVeObra(ator, colaborador.obraId))) {
     throw new Error("Gestor só libera colaboradores da própria obra.");
   }
   if (semaforo !== "VERDE") throw new Error("A liberação exige documentação conferida (verde).");

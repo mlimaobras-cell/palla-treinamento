@@ -1,3 +1,4 @@
+import { obrasVisiveis } from "@/lib/servicos/escopo";
 import { desc } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { Formulario } from "@/components/formulario";
@@ -16,7 +17,9 @@ export default async function Psicossocial({ searchParams }: { searchParams: Pro
   const a = await exigirEquipe("sst.ver");
   const sp = await searchParams;
   const mes = /^\d{4}-\d{2}$/.test(sp.mes ?? "") ? sp.mes! : mesAtual();
-  const obraGestor = a.perfil === "GESTOR_OBRA" ? (await db.query.obras.findFirst({ where: (o, { eq }) => eq(o.gestorId, a.id) }))?.id ?? "—" : undefined;
+  const visiveis = await obrasVisiveis(a);
+  // liderança: filtra pela obra escolhida dentre as permitidas (ou a primeira)
+  const obraGestor = visiveis ? (sp.obra && visiveis.includes(sp.obra) ? sp.obra : visiveis[0] ?? "—") : undefined;
   const obraId = obraGestor ?? (sp.obra || null);
   const verRelatos = pode(a, "relato.tratar");
   const lancar = ["SST", "RH", "ADMIN"].includes(a.perfil);

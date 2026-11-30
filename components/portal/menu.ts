@@ -11,7 +11,9 @@ export const GRUPOS: GrupoMenu[] = [
   ] },
   { titulo: "Pessoas", itens: [
     { href: "/admin/colaboradores", rotulo: "Colaboradores", icone: "colaboradores", p: "colaborador.ver" },
+    { href: "/admin/selecao", rotulo: "Seleção de candidatos", icone: "selecao", p: "selecao.ver" },
     { href: "/admin/obras", rotulo: "Obras e admissão", icone: "obras", p: "obra.gerir" },
+    { href: "/admin/organizacao", rotulo: "Unidades e equipes", icone: "unidade", p: "obra.gerir" },
     { href: "/admin/importar", rotulo: "Importar pastas", icone: "importar", p: "colaborador.cadastrar" },
     { href: "/admin/acessos", rotulo: "Acessos e avisos", icone: "acessos", p: "colaborador.ver" },
   ] },

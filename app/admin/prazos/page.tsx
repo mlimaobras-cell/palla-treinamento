@@ -1,3 +1,4 @@
+import { obrasVisiveis } from "@/lib/servicos/escopo";
 import Link from "next/link";
 import { db } from "@/db";
 import { Formulario } from "@/components/formulario";
@@ -13,7 +14,9 @@ export default async function Prazos({ searchParams }: { searchParams: Promise<{
   const a = await exigirEquipe("prazo.ver");
   const sp = await searchParams;
   const janela = Number(sp.janela ?? 60);
-  const obraGestor = a.perfil === "GESTOR_OBRA" ? (await db.query.obras.findFirst({ where: (o, { eq }) => eq(o.gestorId, a.id) }))?.id ?? "—" : undefined;
+  const visiveis = await obrasVisiveis(a);
+  // liderança: filtra pela obra escolhida dentre as permitidas (ou a primeira)
+  const obraGestor = visiveis ? (sp.obra && visiveis.includes(sp.obra) ? sp.obra : visiveis[0] ?? "—") : undefined;
   const [lista, obras, colabs] = await Promise.all([
     listarPrazos({ janelaDias: janela, obraId: obraGestor ?? (sp.obra || null) }),
     db.query.obras.findMany({ orderBy: (o, { asc }) => asc(o.codigo) }),

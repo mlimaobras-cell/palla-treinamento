@@ -61,6 +61,7 @@ async function limparTestesAnteriores() {
     if (ms.length) await db.delete(schema.certificados).where(inArray(schema.certificados.matriculaId, ms.map((m) => m.id)));
     await db.delete(schema.liberacoes).where(inArray(schema.liberacoes.colaboradorId, ids));
     await db.delete(schema.usuarios).where(inArray(schema.usuarios.colaboradorId, ids));
+    await db.delete(schema.alocacoes).where(inArray(schema.alocacoes.colaboradorId, ids));
     await db.delete(schema.colaboradores).where(inArray(schema.colaboradores.id, ids));
   }
   const obraTeste = await db.query.obras.findFirst({ where: eq(schema.obras.codigo, "OBR-TESTE") });

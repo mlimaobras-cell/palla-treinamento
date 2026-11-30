@@ -10,6 +10,7 @@ import { alterarFuncaoObra, criarConvite, matricularAvulso, matricularCondiciona
 import { liberarReavaliacao } from "@/lib/servicos/aprendizagem";
 import { registrarPratica } from "@/lib/servicos/praticas";
 import { gerarLinkNovaSenha } from "@/lib/servicos/senha";
+import { criarAcessoColaborador } from "@/lib/servicos/acesso";
 import { aprovarEEmitir, cancelarCertificado, reemitirCertificado } from "@/lib/servicos/certificacao";
 import {
   aprovarLiberacao, concederAutorizacao, conferirDocumento, enviarDocumento, revogarAutorizacao, revogarLiberacao, salvarArquivo,
@@ -29,6 +30,8 @@ export async function criarObraAcao(_: Estado, f: FormData): Promise<Estado> {
       codigo: txt(f, "codigo").toUpperCase(), nome: txt(f, "nome"), endereco: txt(f, "endereco") || null,
       contratanteId, gestorId: txt(f, "gestorId") || null,
       exigenciasExtras: txt(f, "exigenciasExtras") || null, textoIntegracao: txt(f, "textoIntegracao") || null,
+      unidadeId: txt(f, "unidadeId") || null, cidade: txt(f, "cidade") || null, uf: txt(f, "uf").toUpperCase().slice(0, 2) || null,
+      inicio: dataOuNull(f, "inicio"), fim: dataOuNull(f, "fim"),
     }).returning();
     await auditar(a, "obra.criada", "obra", o.id, { codigo: o.codigo });
     return `Obra ${o.codigo} cadastrada.`;
@@ -53,10 +56,9 @@ export async function criarConviteAcao(_: Estado, f: FormData): Promise<Estado> 
 export async function linkSenhaPorColaboradorAcao(_: Estado, f: FormData): Promise<Estado> {
   const a = await exigirEquipe("colaborador.ver");
   return executar(async () => {
-    const u = await db.query.usuarios.findFirst({ where: eq(schema.usuarios.colaboradorId, txt(f, "colaboradorId")) });
-    if (!u) throw new Error("Escolha um colaborador que já tenha acesso à plataforma.");
+    const u = await criarAcessoColaborador(a, txt(f, "colaboradorId"));
     const r = await gerarLinkNovaSenha(a, u.id);
-    return `Link de nova senha para ${r.nome} (entra com ${r.email}; vale 48 h, uma vez): ${r.url}`;
+    return `Link de nova senha para ${r.nome} (entra com ${r.email ?? "o CPF"}; vale 48 h, uma vez): ${r.url}`;
   }, ["/admin/obras"]);
 }
 
@@ -261,9 +263,8 @@ export async function reemitirCertificadoAcao(certId: string, _: Estado, f: Form
 export async function gerarLinkSenhaAcao(colaboradorId: string, _: Estado, _f: FormData): Promise<Estado> {
   const a = await exigirEquipe("colaborador.ver");
   return executar(async () => {
-    const u = await db.query.usuarios.findFirst({ where: eq(schema.usuarios.colaboradorId, colaboradorId) });
-    if (!u) throw new Error("Este colaborador ainda não tem acesso à plataforma.");
+    const u = await criarAcessoColaborador(a, colaboradorId); // cria a conta (CPF) se ainda não existir
     const r = await gerarLinkNovaSenha(a, u.id);
-    return `Link de nova senha (vale 48 h, uma vez): ${r.url}`;
+    return `Link para criar a senha (vale 48 h, uma vez; entra com ${r.email ?? "o CPF"}): ${r.url}`;
   }, [`/admin/colaboradores/${colaboradorId}`]);
 }

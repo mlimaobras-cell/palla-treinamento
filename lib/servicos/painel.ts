@@ -1,14 +1,14 @@
-import { and, eq, type SQL } from "drizzle-orm";
+import { and, eq, inArray, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { avaliarColaborador, type Semaforo } from "./conformidade";
 
 export type FiltrosPainel = { obra?: string; funcao?: string; empresa?: string; situacao?: string; busca?: string; curso?: string; de?: string; ate?: string };
 
 /** Lista de colaboradores com semáforo calculado (adequado para centenas de registros; em escala maior, materializar). */
-export async function listarColaboradores(f: FiltrosPainel, restringirObraGestor?: string) {
+export async function listarColaboradores(f: FiltrosPainel, restringirObras?: string[]) {
   const cond: SQL[] = [];
   if (f.obra) cond.push(eq(schema.colaboradores.obraId, f.obra));
-  if (restringirObraGestor) cond.push(eq(schema.colaboradores.obraId, restringirObraGestor));
+  if (restringirObras) cond.push(restringirObras.length ? inArray(schema.colaboradores.obraId, restringirObras) : eq(schema.colaboradores.id, "—"));
   if (f.funcao) cond.push(eq(schema.colaboradores.funcaoId, f.funcao));
   if (f.empresa) cond.push(eq(schema.colaboradores.empresaId, f.empresa));
   const base = await db.query.colaboradores.findMany({
@@ -26,8 +26,8 @@ export async function listarColaboradores(f: FiltrosPainel, restringirObraGestor
   return f.situacao ? comSemaforo.filter((c) => c.semaforo === f.situacao) : comSemaforo;
 }
 
-export async function indicadores(f: FiltrosPainel, restringirObraGestor?: string) {
-  const lista = await listarColaboradores({ ...f, situacao: undefined }, restringirObraGestor);
+export async function indicadores(f: FiltrosPainel, restringirObras?: string[]) {
+  const lista = await listarColaboradores({ ...f, situacao: undefined }, restringirObras);
   const ids = new Set(lista.map((c) => c.id));
   const mats = lista.flatMap((c) => c.matriculas.filter((m) => m.status !== "CANCELADA" && (!f.curso || m.cursoId === f.curso)));
   const certs = (await db.query.certificados.findMany({ with: { matricula: true } }))

@@ -1,3 +1,4 @@
+import { atorVeObra, obrasVisiveis } from "@/lib/servicos/escopo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, desc, eq, ne } from "drizzle-orm";
@@ -24,9 +25,9 @@ export default async function Colaborador({ params }: { params: Promise<{ id: st
   const existe = await db.query.colaboradores.findFirst({ where: eq(schema.colaboradores.id, id) });
   if (!existe) notFound();
   const { colaborador: c, itens, semaforo, liberacaoAtiva } = await avaliarColaborador(id);
-  if (a.perfil === "GESTOR_OBRA" && c.obra?.gestorId !== a.id) notFound();
+  if (!(await atorVeObra(a, c.obraId))) notFound();
   const usuario = await db.query.usuarios.findFirst({ where: eq(schema.usuarios.colaboradorId, id) });
-  const [funcao, funcoes, obras, docs, autorizacoes, matriz, cursos, legado] = await Promise.all([
+  const [funcao, funcoes, obras, docs, autorizacoes, matriz, cursos, legado, alocacoes] = await Promise.all([
     db.query.funcoes.findFirst({ where: eq(schema.funcoes.id, c.funcaoId) }),
     db.query.funcoes.findMany({ orderBy: (f, { asc }) => asc(f.ordem) }),
     db.query.obras.findMany(),
@@ -35,6 +36,7 @@ export default async function Colaborador({ params }: { params: Promise<{ id: st
     matrizEfetiva(c.funcaoId, c.obraId),
     db.query.cursos.findMany({ where: eq(schema.cursos.ativo, true), orderBy: (k, { asc }) => asc(k.ordem) }),
     legadoDoColaborador(id),
+    db.query.alocacoes.findMany({ where: eq(schema.alocacoes.colaboradorId, id), with: { obra: true, funcao: true, equipe: true }, orderBy: (x, { desc }) => desc(x.inicio) }),
   ]);
   const mats = c.matriculas.filter((m) => m.status !== "CANCELADA").sort((x, y) => x.curso.ordem - y.curso.ordem);
   const condicionais = matriz.filter((l) => l.classificacao === "CONDICIONAL" && !mats.some((m) => m.cursoId === l.cursoId));
@@ -51,11 +53,11 @@ export default async function Colaborador({ params }: { params: Promise<{ id: st
         <LinkBotao href={`/imprimir/programacao/${id}`} variante="secundario">Programação de treinamento</LinkBotao>
         <LinkBotao href={`/imprimir/cracha/${id}`} variante="secundario">Crachá com QR</LinkBotao>
       </div>
-      {usuario && ["ADMIN", "RH", "SST"].includes(a.perfil) && (
+      {["ADMIN", "RH", "SST"].includes(a.perfil) && (
         <details className="mb-5 rounded-xl border border-linha bg-white px-5 py-3 text-sm">
-          <summary className="cursor-pointer font-medium text-palla-azul-escuro">Acesso à plataforma · {usuario.email}<span className="ml-2 text-xs font-normal text-tinta-suave">último acesso: {usuario.ultimoAcessoEm ? fmtDataHora(usuario.ultimoAcessoEm) : "nunca"}</span></summary>
-          <p className="mt-2 text-tinta-suave">Esqueceu a senha? Gere um link e mande para o colaborador (WhatsApp, por exemplo). Ele cria a nova senha pelo celular; o histórico de aulas e avaliações não muda.</p>
-          <Formulario acao={gerarLinkSenhaAcao.bind(null, id)} rotulo="Gerar link de nova senha" variante="secundario" className="mt-3 space-y-3"><span /></Formulario>
+          <summary className="cursor-pointer font-medium text-palla-azul-escuro">Acesso à plataforma · {usuario ? (usuario.email ?? "entra com o CPF") : "ainda sem acesso"}{usuario && <span className="ml-2 text-xs font-normal text-tinta-suave">último acesso: {usuario.ultimoAcessoEm ? fmtDataHora(usuario.ultimoAcessoEm) : "nunca"}</span>}</summary>
+          <p className="mt-2 text-tinta-suave">{usuario ? "Esqueceu a senha? Gere um link e mande para o colaborador (WhatsApp, por exemplo). Ele cria a nova senha pelo celular; o histórico de aulas e avaliações não muda." : "Este colaborador ainda não entra no portal. Gere o link: a conta é criada e ele define a senha pelo celular. Sem e-mail cadastrado, ele entra com o CPF."}</p>
+          <Formulario acao={gerarLinkSenhaAcao.bind(null, id)} rotulo={usuario ? "Gerar link de nova senha" : "Criar acesso e gerar link"} variante="secundario" className="mt-3 space-y-3"><span /></Formulario>
         </details>
       )}
 
@@ -136,6 +138,19 @@ export default async function Colaborador({ params }: { params: Promise<{ id: st
         </div>
 
         <div className="space-y-5">
+          {alocacoes.length > 0 && (
+            <Cartao titulo="Alocações (histórico de obras)">
+              <ol className="space-y-2 text-sm">
+                {alocacoes.map((x) => (
+                  <li key={x.id} className="flex flex-wrap items-center gap-2">
+                    <Selo cor={x.fim ? "cinza" : "verde"}>{x.fim ? "encerrada" : "vigente"}</Selo>
+                    <b>{x.obra.codigo}</b> {x.funcao.nome}{x.equipe ? ` · equipe ${x.equipe.nome}` : ""}
+                    <span className="text-xs text-tinta-suave">{fmtData(x.inicio)} a {x.fim ? fmtData(x.fim) : "hoje"}{x.motivo ? ` · ${x.motivo}` : ""}</span>
+                  </li>
+                ))}
+              </ol>
+            </Cartao>
+          )}
           {legado.length > 0 && (
             <Cartao titulo={`Certificados do sistema anterior (${legado.length})`}>
               <ul className="divide-y divide-linha text-sm">

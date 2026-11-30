@@ -51,7 +51,7 @@ const checar = (n: string, c: boolean, d = "") => { total++; if (c) ok++; consol
     const colab = (await db.query.usuarios.findFirst({ where: eq(schema.usuarios.perfil, "COLABORADOR"), orderBy: desc(schema.usuarios.criadoEm) }))!;
     await db.update(schema.usuarios).set({ senhaHash: await bcrypt.hash("SenhaTeste123", 10) }).where(eq(schema.usuarios.id, colab.id)); // dado fictício local
     const c2 = await b.newContext(); const q = await c2.newPage();
-    await q.goto(`${BASE}/login`); await q.fill('input[name="email"]', colab.email); await q.fill('input[name="senha"]', "SenhaTeste123");
+    await q.goto(`${BASE}/login`); await q.fill('input[name="email"]', colab.email!); await q.fill('input[name="senha"]', "SenhaTeste123");
     await Promise.all([q.waitForURL(/\/colaborador/, { timeout: 20000 }), q.click('button[type="submit"]')]);
     await new Promise((r) => setTimeout(r, 1500));
     const linhas = readFileSync(log, "utf8").split("\n").filter(Boolean);

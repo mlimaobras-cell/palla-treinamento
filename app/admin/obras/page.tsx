@@ -11,8 +11,9 @@ export const metadata = { title: "Obras e convites" };
 
 export default async function Obras() {
   const a = await exigirEquipe("obra.gerir");
-  const [obras, funcoes, empresas, gestores, convites, comAcesso] = await Promise.all([
+  const [obras, unidades, funcoes, empresas, gestores, convites, comAcesso] = await Promise.all([
     db.query.obras.findMany({ with: { contratante: true, gestor: true, colaboradores: true }, orderBy: (o, { asc }) => asc(o.codigo) }),
+    db.query.unidades.findMany({ orderBy: (u, { asc }) => asc(u.nome) }),
     db.query.funcoes.findMany({ orderBy: (f, { asc }) => asc(f.ordem) }),
     db.query.empresas.findMany(),
     db.query.usuarios.findMany({ where: (u, { eq }) => eq(u.perfil, "GESTOR_OBRA") }),
@@ -73,7 +74,7 @@ export default async function Obras() {
               <p className="mb-3 text-sm text-tinta-suave">A pessoa já se cadastrou e esqueceu a senha? Não gere outro link de cadastro: o CPF já existe e ele será recusado. Gere aqui um link de nova senha e mande para ela. O histórico de aulas e avaliações não muda.</p>
               {colabsComAcesso.length === 0 ? <Vazio>Nenhum colaborador com acesso ainda.</Vazio> : (
                 <Formulario acao={linkSenhaPorColaboradorAcao} rotulo="Gerar link de nova senha">
-                  <Campo rotulo="Colaborador"><Selecao name="colaboradorId" required>{colabsComAcesso.map((u) => <option key={u.id} value={u.colaborador!.id}>{u.colaborador!.nome} · {u.colaborador!.funcao?.nome ?? ""} · {u.email}</option>)}</Selecao></Campo>
+                  <Campo rotulo="Colaborador"><Selecao name="colaboradorId" required>{colabsComAcesso.map((u) => <option key={u.id} value={u.colaborador!.id}>{u.colaborador!.nome} · {u.colaborador!.funcao?.nome ?? ""} · {u.email ?? "CPF"}</option>)}</Selecao></Campo>
                 </Formulario>
               )}
             </Cartao>
@@ -85,6 +86,15 @@ export default async function Obras() {
                 <Campo rotulo="Nome"><Entrada name="nome" required /></Campo>
               </div>
               <Campo rotulo="Endereço"><Entrada name="endereco" /></Campo>
+              <div className="grid gap-3 sm:grid-cols-[1fr_70px]">
+                <Campo rotulo="Cidade"><Entrada name="cidade" /></Campo>
+                <Campo rotulo="UF"><Entrada name="uf" maxLength={2} /></Campo>
+              </div>
+              <Campo rotulo="Unidade"><Selecao name="unidadeId"><option value="">—</option>{unidades.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}</Selecao></Campo>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Campo rotulo="Início"><Entrada name="inicio" type="date" /></Campo>
+                <Campo rotulo="Término previsto"><Entrada name="fim" type="date" /></Campo>
+              </div>
               <Campo rotulo="Contratante"><Entrada name="contratante" /></Campo>
               <Campo rotulo="Gestor da obra"><Selecao name="gestorId"><option value="">—</option>{gestores.map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}</Selecao></Campo>
               <Campo rotulo="Documentos extras exigidos pela contratante"><Entrada name="exigenciasExtras" /></Campo>

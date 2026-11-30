@@ -1,3 +1,4 @@
+import { atorVeObra, obrasVisiveis } from "@/lib/servicos/escopo";
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -18,7 +19,7 @@ export default async function Cracha({ params }: { params: Promise<{ id: string 
   const a = await exigirEquipe("colaborador.ver");
   const c = await db.query.colaboradores.findFirst({ where: eq(schema.colaboradores.id, id), with: { funcao: true, obra: true } });
   if (!c) notFound();
-  if (a.perfil === "GESTOR_OBRA" && c.obra?.gestorId !== a.id) notFound();
+  if (!(await atorVeObra(a, c.obraId))) notFound();
   const url = urlCracha(id);
   const qr = await QRCode.toDataURL(url, { margin: 1, width: 600, errorCorrectionLevel: "M", color: { dark: "#1C2552" } });
   await auditar(a, "CRACHA_GERADO", "colaborador", id);

@@ -85,6 +85,20 @@
       "when": 1795998602612,
       "tag": "0011_portal_unificado",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796036931995,
+      "tag": "0012_base_unificada",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796036947579,
+      "tag": "0013_dados_pessoas_e_rls",
+      "breakpoints": true
     }
   ]
 }

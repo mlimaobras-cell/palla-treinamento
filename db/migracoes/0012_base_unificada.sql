@@ -1,0 +1,152 @@
+CREATE TYPE "public"."status_candidatura" AS ENUM('RASCUNHO', 'ENVIADA', 'EM_AVALIACAO', 'APROVADA', 'REPROVADA', 'BANCO_TALENTOS', 'DESISTENTE');--> statement-breakpoint
+CREATE TYPE "public"."status_obra" AS ENUM('PLANEJADA', 'EM_ANDAMENTO', 'CONCLUIDA', 'SUSPENSA');--> statement-breakpoint
+ALTER TYPE "public"."perfil" ADD VALUE 'DIRECAO';--> statement-breakpoint
+ALTER TYPE "public"."perfil" ADD VALUE 'CANDIDATO';--> statement-breakpoint
+CREATE TABLE "alocacoes" (
+	"id" text PRIMARY KEY NOT NULL,
+	"colaborador_id" text NOT NULL,
+	"obra_id" text NOT NULL,
+	"equipe_id" text,
+	"funcao_id" text NOT NULL,
+	"lider_id" text,
+	"inicio" timestamp with time zone NOT NULL,
+	"fim" timestamp with time zone,
+	"motivo" text,
+	"criado_por_id" text,
+	"criado_em" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "candidatura_eventos" (
+	"id" text PRIMARY KEY NOT NULL,
+	"candidatura_id" text NOT NULL,
+	"de" text,
+	"para" text NOT NULL,
+	"por_nome" text NOT NULL,
+	"por_usuario_id" text,
+	"motivo" text,
+	"em" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "candidaturas" (
+	"id" text PRIMARY KEY NOT NULL,
+	"pessoa_id" text NOT NULL,
+	"funcao_id" text,
+	"status" "status_candidatura" DEFAULT 'RASCUNHO' NOT NULL,
+	"cidade" text,
+	"uf" text,
+	"experiencia" text,
+	"disponibilidade" text,
+	"qualificacoes" text,
+	"questionario_versao_id" text,
+	"respostas" jsonb,
+	"nota" real,
+	"eliminatoria" boolean DEFAULT false NOT NULL,
+	"aviso_privacidade_versao" text,
+	"aviso_aceito_em" timestamp with time zone,
+	"enviada_em" timestamp with time zone,
+	"origem" text DEFAULT 'PORTAL' NOT NULL,
+	"criado_em" timestamp with time zone DEFAULT now() NOT NULL,
+	"atualizado_em" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "equipes" (
+	"id" text PRIMARY KEY NOT NULL,
+	"obra_id" text NOT NULL,
+	"nome" text NOT NULL,
+	"lider_id" text,
+	"ativa" boolean DEFAULT true NOT NULL,
+	"criada_em" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "pessoas" (
+	"id" text PRIMARY KEY NOT NULL,
+	"nome" text NOT NULL,
+	"cpf_cifrado" text,
+	"cpf_hash" text,
+	"cpf_final" text,
+	"telefone" text,
+	"email" text,
+	"cidade" text,
+	"uf" text,
+	"data_nascimento" timestamp with time zone,
+	"anonimizada_em" timestamp with time zone,
+	"criado_em" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "pessoas_cpf_hash_unique" UNIQUE("cpf_hash")
+);
+--> statement-breakpoint
+CREATE TABLE "questionario_versoes" (
+	"id" text PRIMARY KEY NOT NULL,
+	"questionario_id" text NOT NULL,
+	"numero" integer NOT NULL,
+	"status" text DEFAULT 'RASCUNHO' NOT NULL,
+	"instrucoes" text,
+	"perguntas" jsonb NOT NULL,
+	"publicada_em" timestamp with time zone,
+	"publicada_por_nome" text,
+	"criado_em" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "questionarios" (
+	"id" text PRIMARY KEY NOT NULL,
+	"funcao_id" text,
+	"titulo" text NOT NULL,
+	"exemplo" boolean DEFAULT false NOT NULL,
+	"ativo" boolean DEFAULT true NOT NULL,
+	"criado_em" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "unidades" (
+	"id" text PRIMARY KEY NOT NULL,
+	"empresa_id" text NOT NULL,
+	"nome" text NOT NULL,
+	"cidade" text,
+	"uf" text,
+	"ativa" boolean DEFAULT true NOT NULL,
+	"criada_em" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "usuario_escopos" (
+	"id" text PRIMARY KEY NOT NULL,
+	"usuario_id" text NOT NULL,
+	"tipo" text NOT NULL,
+	"referencia_id" text NOT NULL,
+	"valido_ate" timestamp with time zone,
+	"motivo" text NOT NULL,
+	"autorizado_por_id" text NOT NULL,
+	"revogado_em" timestamp with time zone,
+	"criado_em" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "usuarios" ALTER COLUMN "email" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "colaboradores" ADD COLUMN "pessoa_id" text;--> statement-breakpoint
+ALTER TABLE "colaboradores" ADD COLUMN "matricula_rh" text;--> statement-breakpoint
+ALTER TABLE "colaboradores" ADD COLUMN "desligado_em" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "colaboradores" ADD COLUMN "cracha_legado_token" text;--> statement-breakpoint
+ALTER TABLE "obras" ADD COLUMN "unidade_id" text;--> statement-breakpoint
+ALTER TABLE "obras" ADD COLUMN "cidade" text;--> statement-breakpoint
+ALTER TABLE "obras" ADD COLUMN "uf" text;--> statement-breakpoint
+ALTER TABLE "obras" ADD COLUMN "status" "status_obra" DEFAULT 'EM_ANDAMENTO' NOT NULL;--> statement-breakpoint
+ALTER TABLE "obras" ADD COLUMN "inicio" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "obras" ADD COLUMN "fim" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "usuarios" ADD COLUMN "pessoa_id" text;--> statement-breakpoint
+ALTER TABLE "alocacoes" ADD CONSTRAINT "alocacoes_colaborador_id_colaboradores_id_fk" FOREIGN KEY ("colaborador_id") REFERENCES "public"."colaboradores"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "alocacoes" ADD CONSTRAINT "alocacoes_obra_id_obras_id_fk" FOREIGN KEY ("obra_id") REFERENCES "public"."obras"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "alocacoes" ADD CONSTRAINT "alocacoes_equipe_id_equipes_id_fk" FOREIGN KEY ("equipe_id") REFERENCES "public"."equipes"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "alocacoes" ADD CONSTRAINT "alocacoes_funcao_id_funcoes_id_fk" FOREIGN KEY ("funcao_id") REFERENCES "public"."funcoes"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "alocacoes" ADD CONSTRAINT "alocacoes_lider_id_usuarios_id_fk" FOREIGN KEY ("lider_id") REFERENCES "public"."usuarios"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "candidatura_eventos" ADD CONSTRAINT "candidatura_eventos_candidatura_id_candidaturas_id_fk" FOREIGN KEY ("candidatura_id") REFERENCES "public"."candidaturas"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "candidaturas" ADD CONSTRAINT "candidaturas_pessoa_id_pessoas_id_fk" FOREIGN KEY ("pessoa_id") REFERENCES "public"."pessoas"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "candidaturas" ADD CONSTRAINT "candidaturas_funcao_id_funcoes_id_fk" FOREIGN KEY ("funcao_id") REFERENCES "public"."funcoes"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "candidaturas" ADD CONSTRAINT "candidaturas_questionario_versao_id_questionario_versoes_id_fk" FOREIGN KEY ("questionario_versao_id") REFERENCES "public"."questionario_versoes"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "equipes" ADD CONSTRAINT "equipes_obra_id_obras_id_fk" FOREIGN KEY ("obra_id") REFERENCES "public"."obras"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "equipes" ADD CONSTRAINT "equipes_lider_id_usuarios_id_fk" FOREIGN KEY ("lider_id") REFERENCES "public"."usuarios"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "questionario_versoes" ADD CONSTRAINT "questionario_versoes_questionario_id_questionarios_id_fk" FOREIGN KEY ("questionario_id") REFERENCES "public"."questionarios"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "questionarios" ADD CONSTRAINT "questionarios_funcao_id_funcoes_id_fk" FOREIGN KEY ("funcao_id") REFERENCES "public"."funcoes"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "unidades" ADD CONSTRAINT "unidades_empresa_id_empresas_id_fk" FOREIGN KEY ("empresa_id") REFERENCES "public"."empresas"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "usuario_escopos" ADD CONSTRAINT "usuario_escopos_usuario_id_usuarios_id_fk" FOREIGN KEY ("usuario_id") REFERENCES "public"."usuarios"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "alocacao_colab" ON "alocacoes" USING btree ("colaborador_id");--> statement-breakpoint
+CREATE INDEX "alocacao_obra" ON "alocacoes" USING btree ("obra_id");--> statement-breakpoint
+CREATE INDEX "candidatura_pessoa" ON "candidaturas" USING btree ("pessoa_id");--> statement-breakpoint
+CREATE INDEX "candidatura_status" ON "candidaturas" USING btree ("status");--> statement-breakpoint
+CREATE UNIQUE INDEX "questionario_versao_num" ON "questionario_versoes" USING btree ("questionario_id","numero");--> statement-breakpoint
+ALTER TABLE "colaboradores" ADD CONSTRAINT "colaboradores_cracha_legado_token_unique" UNIQUE("cracha_legado_token");

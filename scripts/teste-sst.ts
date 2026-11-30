@@ -45,6 +45,7 @@ async function limpar() {
     if (ids.length) {
       await db.delete(schema.assinaturasTermo).where(inArray(schema.assinaturasTermo.colaboradorId, ids));
       await db.delete(schema.usuarios).where(inArray(schema.usuarios.colaboradorId, ids));
+      await db.delete(schema.alocacoes).where(inArray(schema.alocacoes.colaboradorId, ids));
       await db.delete(schema.colaboradores).where(inArray(schema.colaboradores.id, ids));
     }
     await db.delete(schema.pcmsos).where(eq(schema.pcmsos.obraId, obra.id));

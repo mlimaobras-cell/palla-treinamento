@@ -1,12 +1,15 @@
 // Controle de permissões por perfil. Toda ação no servidor chama exigir().
 export type Perfil =
-  | "ADMIN" | "RH" | "SST" | "INSTRUTOR" | "RESPONSAVEL_TECNICO" | "GESTOR_OBRA" | "COLABORADOR";
+  | "ADMIN" | "RH" | "SST" | "INSTRUTOR" | "RESPONSAVEL_TECNICO" | "GESTOR_OBRA" | "COLABORADOR" | "DIRECAO" | "CANDIDATO";
 
 export type Ator = {
   id: string;
   nome: string;
   perfil: Perfil;
   colaboradorId: string | null;
+  pessoaId?: string | null;
+  /** Obras que a liderança pode ver (gestor, líder de equipe ou alocação, escopo autorizado). null = todas. */
+  obrasPermitidas?: string[] | null;
 };
 
 export type Permissao =
@@ -30,7 +33,11 @@ export type Permissao =
   | "sst.editar"       // montar PGR, registrar PCMSO, aprovar modelos de termo
   | "admissao.gerir"   // dossiê admissional e documentos pessoais sensíveis
   | "prazo.ver"
-  | "relato.tratar"; // canal de relato confidencial (assédio, conflitos, sobrecarga)
+  | "relato.tratar" // canal de relato confidencial (assédio, conflitos, sobrecarga)
+  | "selecao.ver"        // painel de seleção e ficha do candidato
+  | "selecao.decidir"    // mudar a situação da candidatura
+  | "questionario.editar" // questionários de seleção (novas versões)
+  | "escopo.gerir";      // ampliar o escopo da liderança (obra extra com validade)
 
 const MAPA: Record<Perfil, Permissao[]> = {
   ADMIN: [
@@ -38,9 +45,10 @@ const MAPA: Record<Perfil, Permissao[]> = {
     "matriz.editar", "curso.ver", "curso.editar", "certificado.cancelar", "documento.ver",
     "documento.conferir", "autorizacao.conceder", "liberacao.aprovar", "auditoria.ver",
     "sst.ver", "sst.editar", "admissao.gerir", "prazo.ver", "relato.tratar",
+    "selecao.ver", "selecao.decidir", "questionario.editar", "escopo.gerir",
   ],
   RH: ["painel.ver", "colaborador.ver", "colaborador.cadastrar", "obra.gerir", "convite.criar", "curso.ver", "documento.ver",
-    "sst.ver", "admissao.gerir", "prazo.ver", "relato.tratar"],
+    "sst.ver", "admissao.gerir", "prazo.ver", "relato.tratar", "selecao.ver", "selecao.decidir", "questionario.editar"],
   SST: [
     "painel.ver", "colaborador.ver", "convite.criar", "matriz.editar", "curso.ver", "curso.editar",
     "documento.ver", "documento.conferir", "autorizacao.conceder", "liberacao.aprovar", "auditoria.ver",
@@ -53,6 +61,9 @@ const MAPA: Record<Perfil, Permissao[]> = {
   ],
   GESTOR_OBRA: ["painel.ver", "colaborador.ver", "curso.ver", "liberacao.aprovar", "sst.ver", "prazo.ver"],
   COLABORADOR: [],
+  // Direção: vê toda a Palla, sem editar e sem abrir documentos médicos ou relatos confidenciais
+  DIRECAO: ["painel.ver", "colaborador.ver", "curso.ver", "sst.ver", "prazo.ver", "auditoria.ver", "selecao.ver"],
+  CANDIDATO: [],
 };
 
 export function pode(ator: Pick<Ator, "perfil"> | null | undefined, p: Permissao): boolean {
@@ -77,4 +88,12 @@ export const NOME_PERFIL: Record<Perfil, string> = {
   RESPONSAVEL_TECNICO: "Responsável técnico",
   GESTOR_OBRA: "Gestor de obra",
   COLABORADOR: "Colaborador",
+  DIRECAO: "Direção",
+  CANDIDATO: "Candidato",
 };
+
+/** A liderança só enxerga colaboradores das obras permitidas. Os demais perfis da equipe veem todas. */
+export function veObra(ator: Pick<Ator, "obrasPermitidas">, obraId: string | null | undefined) {
+  if (ator.obrasPermitidas == null) return true;
+  return !!obraId && ator.obrasPermitidas.includes(obraId);
+}

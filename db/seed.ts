@@ -11,6 +11,7 @@ import { capitulosNr35, questoesNr35 } from "./conteudo/nr35";
 import { capitulosDoModulo, modulosMiniCurso, questoesDoModulo } from "./conteudo/minicurso";
 import { capitulosTreinamento, CURSOS_TREINAMENTO, questoesTreinamento } from "./conteudo/treinamentos";
 import { itensAdmissionaisSeed, modelosTermoSeed } from "./conteudo/sst-admissao";
+import { questionariosExemplo } from "./conteudo/questionarios";
 import { bibliotecaSeed } from "./conteudo/sst-biblioteca";
 import { capitulosApresentacao, comVideos, CURSOS_APRESENTACAO, questoesApresentacao, VIDEOS_INT, VIDEOS_PAL52 } from "./conteudo/apresentacoes";
 
@@ -109,6 +110,7 @@ async function main() {
   await usuario("Instrutor de Campo (TESTE)", "instrutor@palla.teste", "INSTRUTOR", { qualificacao: "Técnico de Segurança do Trabalho, instrutor de trabalho em altura", registroProfissional: "Registro MTE 00001 (fictício)" });
   const rt = await usuario("Responsável Técnico (TESTE)", "rt@palla.teste", "RESPONSAVEL_TECNICO", { qualificacao: "Engenheiro de Segurança do Trabalho", registroProfissional: "CREA 0000000000 (fictício)" });
   const gestor = await usuario("Gestor de Obra (TESTE)", "gestor@palla.teste", "GESTOR_OBRA");
+  await usuario("Direção (TESTE)", "direcao@palla.teste", "DIRECAO");
 
   // Empresa, contratante e obra de exemplo
   let palla = await db.query.empresas.findFirst({ where: eq(schema.empresas.propria, true) });
@@ -126,7 +128,7 @@ async function main() {
   }
 
   rtId = rt.id;
-  adminEmail = admin.email;
+  adminEmail = admin.email!;
   } else {
     const palla = await db.query.empresas.findFirst({ where: eq(schema.empresas.propria, true) });
     if (!palla) await db.insert(schema.empresas).values({ nome: process.env.EMPRESA_NOME ?? "Palla Construções", cnpj: process.env.EMPRESA_CNPJ || null, propria: true });
@@ -185,6 +187,16 @@ async function main() {
 /** Saúde e Segurança: só inclui o que não existe (a equipe ajusta pela tela e nada é sobrescrito). */
 async function carregarSst() {
   let n = 0;
+  // Questionários de seleção de exemplo ("exemplo – revisar"): só cria se a função ainda não tem questionário.
+  for (const q of questionariosExemplo) {
+    const f = await db.query.funcoes.findFirst({ where: eq(schema.funcoes.codigo, q.codigo) });
+    if (!f || await db.query.questionarios.findFirst({ where: eq(schema.questionarios.funcaoId, f.id) })) continue;
+    const [nq] = await db.insert(schema.questionarios).values({ titulo: `${q.titulo} (exemplo – revisar)`, funcaoId: f.id, exemplo: true }).returning();
+    await db.insert(schema.questionarioVersoes).values({
+      questionarioId: nq.id, numero: 1, status: "PUBLICADA", perguntas: q.perguntas, publicadaEm: new Date(), publicadaPorNome: "Exemplo inicial (revisar)",
+      instrucoes: "Responda com sinceridade. As respostas ajudam o RH a entender sua experiência; a decisão final é sempre de uma pessoa.",
+    });
+  }
   for (const [i, it] of itensAdmissionaisSeed.entries()) {
     if (await db.query.itensAdmissionais.findFirst({ where: eq(schema.itensAdmissionais.codigo, it.codigo) })) continue;
     await db.insert(schema.itensAdmissionais).values({ ...it, funcoesCodigos: it.funcoesCodigos ?? null, ordem: i + 1 });

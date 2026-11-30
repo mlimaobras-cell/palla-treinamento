@@ -1,3 +1,4 @@
+import { atorVeObra, obrasVisiveis } from "@/lib/servicos/escopo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Marca } from "@/components/marca";
@@ -30,7 +31,7 @@ export default async function Programacao({ params, searchParams }: {
   const p = await programacaoDoColaborador(id, inicio, comRecomendados);
   if (!p) notFound();
   const { colaborador: c, itens, recomendadosFora } = p;
-  if (a.perfil === "GESTOR_OBRA" && c.obra?.gestorId !== a.id) notFound();
+  if (!(await atorVeObra(a, c.obraId))) notFound();
 
   const totalHoras = itens.reduce((s, i) => s + i.horasPlanejadas, 0);
   const dias = [...new Set(itens.flatMap((i) => i.blocos.map((b) => b.data)))];

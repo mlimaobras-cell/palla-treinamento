@@ -1,3 +1,4 @@
+import { atorVeObra, obrasVisiveis } from "@/lib/servicos/escopo";
 import Link from "next/link";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -13,7 +14,7 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
   const a = await exigirEquipe();
   const f = await searchParams;
   await atualizarVencidos();
-  const obraGestor = a.perfil === "GESTOR_OBRA" ? (await db.query.obras.findFirst({ where: eq(schema.obras.gestorId, a.id) }))?.id ?? "—" : undefined;
+  const obraGestor = await obrasVisiveis(a);
   const i = await indicadores(f, obraGestor);
   const atencao = i.lista.filter((c) => c.liberado && c.semaforo !== "VERDE");
   const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();

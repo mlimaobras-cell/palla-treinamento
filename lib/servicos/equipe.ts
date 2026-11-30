@@ -7,7 +7,7 @@ import { auditar } from "@/lib/auditoria";
 import type { Ator, Perfil } from "@/lib/permissoes";
 import { gerarLinkNovaSenha } from "./senha";
 
-export const PERFIS_EQUIPE: Perfil[] = ["ADMIN", "RH", "SST", "INSTRUTOR", "RESPONSAVEL_TECNICO", "GESTOR_OBRA"];
+export const PERFIS_EQUIPE: Perfil[] = ["ADMIN", "DIRECAO", "RH", "SST", "INSTRUTOR", "RESPONSAVEL_TECNICO", "GESTOR_OBRA"];
 
 function soAdmin(ator: Ator) { if (ator.perfil !== "ADMIN") throw new Error("Só o administrador geral gerencia a equipe."); }
 
@@ -30,7 +30,7 @@ export async function criarUsuarioEquipe(ator: Ator, d: { nome: string; email: s
 export async function alterarUsuarioEquipe(ator: Ator, id: string, d: { perfil: Perfil; qualificacao?: string | null; registro?: string | null; ativo: boolean }) {
   soAdmin(ator);
   const u = await db.query.usuarios.findFirst({ where: eq(schema.usuarios.id, id) });
-  if (!u || u.perfil === "COLABORADOR") throw new Error("Usuário da equipe não encontrado.");
+  if (!u || u.perfil === "COLABORADOR" || u.perfil === "CANDIDATO") throw new Error("Usuário da equipe não encontrado.");
   if (u.id === ator.id && (!d.ativo || d.perfil !== "ADMIN")) throw new Error("Você não pode tirar o seu próprio acesso de administrador.");
   if (!PERFIS_EQUIPE.includes(d.perfil)) throw new Error("Perfil inválido.");
   await db.update(schema.usuarios).set({ perfil: d.perfil, qualificacao: d.qualificacao || null, registroProfissional: d.registro || null, ativo: d.ativo }).where(eq(schema.usuarios.id, id));

@@ -7,7 +7,8 @@ import { Cartao, Entrada, Selo, Tabela, TituloPagina, Vazio } from "@/components
 import { fmtData } from "@/lib/formato";
 import { pode } from "@/lib/permissoes";
 import { exigirEquipe } from "@/lib/sessao";
-import { cancelarCertificadoAcao, reemitirCertificadoAcao } from "../acoes";
+import { anexarViaAcao, cancelarCertificadoAcao, conferirViaAcao, reemitirCertificadoAcao } from "../acoes";
+import { SITUACAO_ASSINATURA } from "@/lib/servicos/certificacao";
 import { todosLegado } from "@/lib/servicos/legado";
 
 export const metadata = { title: "Certificados" };
@@ -29,11 +30,11 @@ export default async function Certificados({ searchParams }: { searchParams: Pro
   );
   return (
     <>
-      <TituloPagina titulo="Certificados e comprovantes" subtitulo="Cancelamentos e reemissões ficam registrados e aparecem na verificação pública." />
+      <TituloPagina titulo="Certificados e comprovantes" subtitulo="Fluxo: emitir → imprimir → colher as assinaturas → anexar a via assinada → conferência (outra pessoa) → validado. Cancelamentos e reemissões ficam registrados e aparecem na verificação pública." />
       <Filtros valores={f} campos={["busca", "obra", "funcao", "curso", "periodo"]} />
       <Cartao>
         {lista.length === 0 ? <Vazio>Nenhum certificado.</Vazio> : (
-          <Tabela cabecalho={["Número", "Colaborador", "Curso", "Emissão", "Validade", "Situação", ""]}>
+          <Tabela cabecalho={["Número", "Colaborador", "Curso", "Emissão", "Validade", "Situação", "Via assinada", ""]}>
             {lista.map((c) => {
               const venc = c.validoAte && c.validoAte < new Date();
               const prox = c.validoAte && !venc && +c.validoAte < em60;
@@ -47,6 +48,28 @@ export default async function Certificados({ searchParams }: { searchParams: Pro
                   <td className="px-5">
                     {c.status !== "VALIDO" ? <Selo cor="vermelho">{c.status === "CANCELADO" ? "Cancelado" : "Substituído"}</Selo>
                       : venc ? <Selo cor="vermelho">Vencido</Selo> : prox ? <Selo cor="amarelo">Vence em breve</Selo> : <Selo cor="verde">Válido</Selo>}
+                  </td>
+                  <td className="px-5 text-xs">
+                    {c.tipo !== "INTEGRAL" ? "—" : (
+                      <>
+                        <Selo cor={SITUACAO_ASSINATURA[c.assinaturaSituacao]?.cor ?? "cinza"}>{SITUACAO_ASSINATURA[c.assinaturaSituacao]?.rotulo ?? c.assinaturaSituacao}</Selo>
+                        {c.assinadoDocumentoId && <a href={`/api/documentos/${c.assinadoDocumentoId}`} target="_blank" className="ml-1 font-semibold text-palla-azul hover:underline">abrir</a>}
+                        {c.assinaturaMotivo && <span className="block text-red-700">Devolvida: {c.assinaturaMotivo}</span>}
+                        {c.status === "VALIDO" && c.assinaturaSituacao === "AGUARDANDO_ASSINATURA" && (pode(a, "turma.gerir") || pode(a, "capacitacao.aprovar")) && (
+                          <details><summary className="cursor-pointer font-semibold text-palla-azul">Anexar via assinada</summary>
+                            <Formulario acao={anexarViaAcao.bind(null, c.id)} rotulo="Anexar" variante="secundario" className="mt-2 w-60 space-y-2"><input type="file" name="arquivo" multiple accept="image/jpeg,image/png,application/pdf" className="text-xs" required /></Formulario>
+                          </details>
+                        )}
+                        {c.assinaturaSituacao === "EM_CONFERENCIA" && (pode(a, "capacitacao.aprovar") || pode(a, "documento.conferir")) && (
+                          <details><summary className="cursor-pointer font-semibold text-palla-azul">Conferir</summary>
+                            <Formulario acao={conferirViaAcao.bind(null, c.id)} rotulo="Registrar" className="mt-2 w-60 space-y-2">
+                              <select name="decisao" className="w-full rounded-lg border border-linha px-2 py-1.5"><option value="validar">Validar</option><option value="devolver">Devolver</option></select>
+                              <Entrada name="motivo" placeholder="Motivo (se devolver)" />
+                            </Formulario>
+                          </details>
+                        )}
+                      </>
+                    )}
                   </td>
                   <td className="px-5">
                     {c.status === "VALIDO" && c.tipo === "INTEGRAL" && (pode(a, "certificado.cancelar") || pode(a, "capacitacao.aprovar")) && (

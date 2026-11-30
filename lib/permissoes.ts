@@ -39,7 +39,9 @@ export type Permissao =
   | "questionario.editar" // questionários de seleção (novas versões)
   | "escopo.gerir"       // ampliar o escopo da liderança
   | "mensagem.editar"    // modelos de mensagem do WhatsApp
-  | "turma.gerir";       // turmas, cronograma e reagendamentos
+  | "turma.gerir"        // turmas, cronograma e reagendamentos
+  | "documento.central"  // abrir a Central de Documentos (o que aparece depende da categoria e do escopo)
+  | "documento.gerir";   // cadastrar documentos e revisões, aprovar revisões
 
 const MAPA: Record<Perfil, Permissao[]> = {
   ADMIN: [
@@ -47,24 +49,21 @@ const MAPA: Record<Perfil, Permissao[]> = {
     "matriz.editar", "curso.ver", "curso.editar", "certificado.cancelar", "documento.ver",
     "documento.conferir", "autorizacao.conceder", "liberacao.aprovar", "auditoria.ver",
     "sst.ver", "sst.editar", "admissao.gerir", "prazo.ver", "relato.tratar",
-    "selecao.ver", "selecao.decidir", "questionario.editar", "escopo.gerir", "mensagem.editar", "turma.gerir",
-  ],
+    "selecao.ver", "selecao.decidir", "questionario.editar", "escopo.gerir", "mensagem.editar", "turma.gerir", "documento.central", "documento.gerir"],
   RH: ["painel.ver", "colaborador.ver", "colaborador.cadastrar", "obra.gerir", "convite.criar", "curso.ver", "documento.ver",
-    "sst.ver", "admissao.gerir", "prazo.ver", "relato.tratar", "selecao.ver", "selecao.decidir", "questionario.editar", "mensagem.editar", "turma.gerir"],
+    "sst.ver", "admissao.gerir", "prazo.ver", "relato.tratar", "selecao.ver", "selecao.decidir", "questionario.editar", "mensagem.editar", "turma.gerir", "documento.central", "documento.gerir"],
   SST: [
     "painel.ver", "colaborador.ver", "convite.criar", "matriz.editar", "curso.ver", "curso.editar",
     "documento.ver", "documento.conferir", "autorizacao.conceder", "liberacao.aprovar", "auditoria.ver",
-    "sst.ver", "sst.editar", "prazo.ver", "turma.gerir",
-  ],
-  INSTRUTOR: ["painel.ver", "colaborador.ver", "curso.ver", "pratica.registrar"],
+    "sst.ver", "sst.editar", "prazo.ver", "turma.gerir", "documento.central", "documento.gerir"],
+  INSTRUTOR: ["painel.ver", "colaborador.ver", "curso.ver", "pratica.registrar", "documento.central"],
   RESPONSAVEL_TECNICO: [
     "painel.ver", "colaborador.ver", "curso.ver", "curso.editar", "capacitacao.aprovar",
-    "certificado.cancelar", "documento.ver", "auditoria.ver", "sst.ver", "prazo.ver", "turma.gerir",
-  ],
-  GESTOR_OBRA: ["painel.ver", "colaborador.ver", "curso.ver", "liberacao.aprovar", "sst.ver", "prazo.ver"],
+    "certificado.cancelar", "documento.ver", "auditoria.ver", "sst.ver", "prazo.ver", "turma.gerir", "documento.central"],
+  GESTOR_OBRA: ["painel.ver", "colaborador.ver", "curso.ver", "liberacao.aprovar", "sst.ver", "prazo.ver", "documento.central"],
   COLABORADOR: [],
   // Direção: vê toda a Palla, sem editar e sem abrir documentos médicos ou relatos confidenciais
-  DIRECAO: ["painel.ver", "colaborador.ver", "curso.ver", "sst.ver", "prazo.ver", "auditoria.ver", "selecao.ver"],
+  DIRECAO: ["painel.ver", "colaborador.ver", "curso.ver", "sst.ver", "prazo.ver", "auditoria.ver", "selecao.ver", "documento.central"],
   CANDIDATO: [],
 };
 

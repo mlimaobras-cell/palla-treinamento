@@ -8,6 +8,7 @@ export const GRUPOS: GrupoMenu[] = [
   { titulo: "Visão geral", itens: [
     { href: "/admin", rotulo: "Painel", icone: "painel", p: "painel.ver" },
     { href: "/admin/prazos", rotulo: "Prazos e alertas", icone: "prazos", p: "prazo.ver" },
+    { href: "/admin/auditoria-obra", rotulo: "Pronto para auditoria", icone: "questionario", p: "painel.ver" },
   ] },
   { titulo: "Pessoas", itens: [
     { href: "/admin/colaboradores", rotulo: "Colaboradores", icone: "colaboradores", p: "colaborador.ver" },
@@ -31,6 +32,7 @@ export const GRUPOS: GrupoMenu[] = [
     { href: "/admin/certificados", rotulo: "Certificados", icone: "certificados", p: "colaborador.ver" },
   ] },
   { titulo: "Saúde e Segurança", itens: [
+    { href: "/admin/documentos", rotulo: "Documentos da Palla", icone: "admissao", p: "documento.central" },
     { href: "/admin/sst", rotulo: "PGR, PCMSO e termos", icone: "sst", p: "sst.ver" },
     { href: "/admin/psicossocial", rotulo: "Riscos psicossociais", icone: "psicossocial", p: "sst.ver" },
   ] },

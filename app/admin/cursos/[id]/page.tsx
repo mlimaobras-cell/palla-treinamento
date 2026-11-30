@@ -51,6 +51,7 @@ export default async function CursoAdmin({ params }: { params: Promise<{ id: str
                 ["Projeto pedagógico válido até", fmtData(c.projetoPedagogicoValidoAte)],
                 ["Duração das aulas online", totalMin ? `${totalMin} min` : "—"],
                 ["Versão do treinamento", `v${c.versao}`],
+                ["Validade contada a partir de", c.validadeReferencia === "EMISSAO" ? "emissão do certificado" : "conclusão"],
                 ["Carga prática", c.cargaPratica ? `${c.cargaPratica} h` : "—"],
                 ["Quando é exigido", ETAPA_EXIGIDA[c.etapaExigida] ?? c.etapaExigida],
                 ["Atividades que libera", c.atividadesLibera ?? "—"],
@@ -140,6 +141,7 @@ export default async function CursoAdmin({ params }: { params: Promise<{ id: str
                   <Campo rotulo="Versão do treinamento"><Entrada name="versao" type="number" min={1} defaultValue={c.versao} /></Campo>
                   <Campo rotulo="Carga prática (h)"><Entrada name="cargaPratica" defaultValue={c.cargaPratica ?? ""} inputMode="decimal" /></Campo>
                 </div>
+                <Campo rotulo="Validade contada a partir de"><Selecao name="validadeReferencia" defaultValue={c.validadeReferencia}><option value="CONCLUSAO">Data de conclusão</option><option value="EMISSAO">Data de emissão do certificado</option></Selecao></Campo>
                 <Campo rotulo="Quando é exigido"><Selecao name="etapaExigida" defaultValue={c.etapaExigida}>{Object.entries(ETAPA_EXIGIDA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Selecao></Campo>
                 <Campo rotulo="Atividades que libera"><Entrada name="atividadesLibera" defaultValue={c.atividadesLibera ?? ""} /></Campo>
                 <Campo rotulo="Pré-requisitos (códigos)" ajuda="Separe por vírgula. Ex.: NR18-BAS, NR35-ALT. O cronograma respeita a ordem."><Entrada name="preRequisitosCursos" defaultValue={c.preRequisitosCursos?.join(", ") ?? ""} /></Campo>

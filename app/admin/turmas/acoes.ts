@@ -120,3 +120,12 @@ export async function avisarTurmaAcao(turmaId: string, _: Estado, _f: FormData):
     return `${n} mensagem(ns) pronta(s).${sem.length ? ` Sem celular válido: ${sem.join(", ")}.` : ""}`;
   }, ["/admin/turmas"]);
 }
+
+export async function renovarAcao(matriculaId: string, colaboradorId: string, _: Estado, _f: FormData): Promise<Estado> {
+  const a = await exigirEquipe("turma.gerir");
+  return executar(async () => {
+    const { renovarTreinamento } = await import("@/lib/servicos/cronograma");
+    await renovarTreinamento(a, matriculaId);
+    return "Renovação aberta: nova matrícula criada; o certificado anterior fica no histórico e continua valendo até a nova conclusão.";
+  }, [`/admin/colaboradores/${colaboradorId}`]);
+}

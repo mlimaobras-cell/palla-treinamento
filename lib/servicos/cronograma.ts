@@ -183,3 +183,17 @@ export async function cronogramaDoColaborador(colaboradorId: string) {
   const semData = linhas.filter((l) => l.pendente && !l.m.previstoInicio && l.m.classificacao !== "RECOMENDADO");
   return { colaborador: c, linhas, sobreposicoes, naoProntos, semData };
 }
+
+/** Renovação (reciclagem): abre uma matrícula nova do mesmo curso. A anterior e o certificado ficam no histórico;
+ * quando a nova for concluída, o novo certificado passa a ser o vigente. */
+export async function renovarTreinamento(ator: Ator, matriculaId: string) {
+  exigir(ator, "turma.gerir");
+  const m = await db.query.matriculas.findFirst({ where: eq(schema.matriculas.id, matriculaId) });
+  if (!m) throw new Error("Matrícula não encontrada.");
+  if (m.status !== "VENCIDO" && m.status !== "CAPACITADO") throw new Error("Só renova treinamento concluído ou vencido.");
+  const aberta = await db.query.matriculas.findFirst({ where: and(eq(schema.matriculas.colaboradorId, m.colaboradorId), eq(schema.matriculas.cursoId, m.cursoId), inArray(schema.matriculas.status, ["MATRICULADO", "EM_ANDAMENTO", "TEORIA_CONCLUIDA", "PENDENTE_PRATICA", "AGUARDANDO_APROVACAO", "REPROVADO"])) });
+  if (aberta) return aberta;
+  const [n] = await db.insert(schema.matriculas).values({ colaboradorId: m.colaboradorId, cursoId: m.cursoId, classificacao: m.classificacao, observacao: `Renovação da matrícula anterior (validade ${fmtData(m.validoAte)})` }).returning();
+  await auditar(ator, "matricula.renovacao", "matricula", n.id, { anterior: m.id });
+  return n;
+}

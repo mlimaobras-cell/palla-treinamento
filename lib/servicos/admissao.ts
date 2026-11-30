@@ -80,6 +80,13 @@ export async function conferirItemAdmissional(ator: Ator, documentoId: string, a
 export async function podeAbrirDocumento(ator: Ator, documentoId: string) {
   const d = await db.query.documentos.findFirst({ where: eq(schema.documentos.id, documentoId), with: { itemAdmissional: true } });
   if (!d) return { d: null, ok: false };
+  // Central de Documentos: categoria + escopo + situação
+  if (d.tipo === "CENTRAL") {
+    const { podeVerDocumentoCentral } = await import("./central");
+    return { d, ok: (await podeVerDocumentoCentral(ator, documentoId)).ok };
+  }
+  // via assinada de certificado: a equipe com acesso a documentos, ou o próprio funcionário
+  if (d.tipo === "CERTIFICADO_ASSINADO" && ator.perfil !== "COLABORADOR") return { d, ok: pode(ator, "documento.ver") || pode(ator, "capacitacao.aprovar") || pode(ator, "turma.gerir") };
   if (ator.perfil === "COLABORADOR") return { d, ok: !!d.colaboradorId && d.colaboradorId === ator.colaboradorId };
   // ASO: categoria restrita (RH e SST). A liderança e os demais perfis veem só "apto para a função: sim/não".
   if (d.tipo === "ASO") return { d, ok: pode(ator, "admissao.gerir") || pode(ator, "sst.editar") };

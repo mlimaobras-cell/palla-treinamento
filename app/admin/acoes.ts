@@ -245,6 +245,7 @@ export async function validarParametrosAcao(cursoId: string, _: Estado, f: FormD
       modalidade: txt(f, "modalidade") as never,
       ...(f.has("versao") ? {
         versao: Math.max(1, Number(txt(f, "versao")) || 1),
+        validadeReferencia: txt(f, "validadeReferencia") === "EMISSAO" ? "EMISSAO" : "CONCLUSAO",
         cargaPratica: txt(f, "cargaPratica") ? Number(txt(f, "cargaPratica").replace(",", ".")) : null,
         etapaExigida: ["ANTES_DO_INICIO", "ANTES_DA_ATIVIDADE", "APOS_INICIO"].includes(txt(f, "etapaExigida")) ? txt(f, "etapaExigida") : "ANTES_DO_INICIO",
         atividadesLibera: txt(f, "atividadesLibera") || null,
@@ -256,6 +257,27 @@ export async function validarParametrosAcao(cursoId: string, _: Estado, f: FormD
     await auditar(a, "curso.parametros_alterados", "curso", cursoId, { carga, validade, cargaOrigem: txt(f, "cargaOrigem"), normaVersao: txt(f, "normaVersao") });
     return "Parâmetros atualizados.";
   }, ["/admin/cursos"]);
+}
+
+export async function anexarViaAcao(certId: string, _: Estado, f: FormData): Promise<Estado> {
+  const a = await exigirEquipe();
+  return executar(async () => {
+    const arqs = f.getAll("arquivo").filter((x): x is File => x instanceof File && x.size > 0);
+    if (!arqs.length) throw new Error("Escolha a foto ou o PDF da via assinada.");
+    const { anexarViaAssinada } = await import("@/lib/servicos/certificacao");
+    await anexarViaAssinada(a, certId, await Promise.all(arqs.map(async (x) => ({ tipo: x.type, bytes: Buffer.from(await x.arrayBuffer()) }))));
+    return "Via assinada anexada. Agora outra pessoa confere.";
+  }, ["/admin/certificados"]);
+}
+
+export async function conferirViaAcao(certId: string, _: Estado, f: FormData): Promise<Estado> {
+  const a = await exigirEquipe();
+  return executar(async () => {
+    const { conferirViaAssinada } = await import("@/lib/servicos/certificacao");
+    const ok = txt(f, "decisao") !== "devolver";
+    await conferirViaAssinada(a, certId, ok, txt(f, "motivo"));
+    return ok ? "Via assinada validada." : "Devolvida para nova assinatura.";
+  }, ["/admin/certificados"]);
 }
 
 export async function cancelarCertificadoAcao(certId: string, _: Estado, f: FormData): Promise<Estado> {

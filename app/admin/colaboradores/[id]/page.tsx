@@ -13,9 +13,11 @@ import { avaliarColaborador, SEMAFORO_TEXTO } from "@/lib/servicos/conformidade"
 import { TIPO_EXAME } from "@/lib/servicos/pcmso";
 import { CartaoAdmissao } from "./admissao";
 import { matrizEfetiva } from "@/lib/servicos/cadastro";
+import { aptidaoPorAtividade, ROTULO_SITUACAO } from "@/lib/servicos/aptidao";
 import { mensagensDoContexto } from "@/lib/servicos/mensagens";
 import { MensagensWhatsapp } from "@/components/mensagens-whatsapp";
 import { confirmarMensagemAcao } from "../../admissoes/acoes";
+import { renovarAcao } from "../../turmas/acoes";
 import { legadoDoColaborador } from "@/lib/servicos/legado";
 import {
   alterarFuncaoObraAcao, aprovarLiberacaoAcao, concederAutorizacaoAcao, conferirDocumentoAcao, enviarDocumentoEquipeAcao,
@@ -31,6 +33,7 @@ export default async function Colaborador({ params }: { params: Promise<{ id: st
   if (!(await atorVeObra(a, c.obraId))) notFound();
   const usuario = await db.query.usuarios.findFirst({ where: eq(schema.usuarios.colaboradorId, id) });
   const msgsAcesso = await mensagensDoContexto("COLABORADOR", id);
+  const aptidao = await aptidaoPorAtividade(id);
   // ASO: categoria restrita (RH e SST); a liderança vê só "apto para a função: sim/não"
   const veAso = pode(a, "admissao.gerir") || pode(a, "sst.editar");
   const [funcao, funcoes, obras, docs, autorizacoes, matriz, cursos, legado, alocacoes] = await Promise.all([
@@ -58,6 +61,7 @@ export default async function Colaborador({ params }: { params: Promise<{ id: st
       <div className="mb-5 flex flex-wrap gap-2">
         {pode(a, "turma.gerir") && <LinkBotao href={`/admin/colaboradores/${id}/cronograma`}>Cronograma</LinkBotao>}
         <LinkBotao href={`/imprimir/programacao/${id}`} variante="secundario">Programação de treinamento</LinkBotao>
+        <LinkBotao href={`/imprimir/carteirinha/${id}`} variante="secundario">Carteirinha de treinamentos</LinkBotao>
         <LinkBotao href={`/imprimir/cracha/${id}`} variante="secundario">Crachá com QR</LinkBotao>
       </div>
       {["ADMIN", "RH", "SST"].includes(a.perfil) && (
@@ -74,6 +78,17 @@ export default async function Colaborador({ params }: { params: Promise<{ id: st
 
       <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
         <div className="space-y-5">
+          <Cartao titulo="Aptidão por atividade">
+            <ul className="divide-y divide-linha text-sm">
+              {aptidao.map((g) => (
+                <li key={g.atividade} className="py-2.5">
+                  <div className="flex items-center justify-between gap-2"><span className="font-medium">{g.atividade}</span><Selo cor={g.situacao === "ATENDE" ? "verde" : g.situacao === "VENCIDO" ? "vermelho" : "amarelo"}>{ROTULO_SITUACAO[g.situacao]}</Selo></div>
+                  {g.faltam.length > 0 && <ul className="mt-1 space-y-0.5 text-xs text-tinta-suave">{g.faltam.map((i) => <li key={i.requisito}>{i.situacao === "VENCIDO" ? "Vencido" : "Falta"}: {i.requisito}</li>)}</ul>}
+                </li>
+              ))}
+              {aptidao.length === 0 && <li className="py-2 text-tinta-suave">Sem requisitos na matriz desta função e obra.</li>}
+            </ul>
+          </Cartao>
           <Cartao titulo="Conferência para acesso à obra">
             <p className="mb-3 text-sm text-tinta-suave">{SEMAFORO_TEXTO[semaforo].descricao}</p>
             <ul className="divide-y divide-linha text-sm">
@@ -113,6 +128,9 @@ export default async function Colaborador({ params }: { params: Promise<{ id: st
                   <td className="px-5"><Selo cor={STATUS_MATRICULA[m.status].cor}>{STATUS_MATRICULA[m.status].rotulo}</Selo></td>
                   <td className="px-5 text-xs">{m.validoAte ? fmtData(m.validoAte) : "—"}</td>
                   <td className="px-5">
+                    {pode(a, "turma.gerir") && (m.status === "VENCIDO" || (m.status === "CAPACITADO" && m.validoAte && +m.validoAte < Date.now() + 60 * 86400_000)) && !mats.some((o) => o.cursoId === m.cursoId && o.id !== m.id && !["CANCELADA", "VENCIDO", "CAPACITADO"].includes(o.status)) && (
+                      <Formulario acao={renovarAcao.bind(null, m.id, id)} rotulo="Renovar" variante="secundario" className="">{null}</Formulario>
+                    )}
                     {m.status === "REPROVADO" && ["SST", "RESPONSAVEL_TECNICO", "ADMIN"].includes(a.perfil) && (
                       <details><summary className="cursor-pointer text-xs font-semibold text-palla-azul">Liberar reavaliação</summary>
                         <Formulario acao={liberarReavaliacaoAcao.bind(null, m.id, id)} rotulo="Liberar" className="mt-2 space-y-2"><Entrada name="motivo" placeholder="Reforço realizado em…" required /></Formulario>

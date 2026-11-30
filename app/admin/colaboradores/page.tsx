@@ -18,7 +18,7 @@ export default async function Colaboradores({ searchParams }: { searchParams: Pr
   return (
     <>
       <TituloPagina titulo="Colaboradores" subtitulo={`${lista.length} encontrado(s)`} acao={pode(a, "convite.criar") ? <LinkBotao href="/admin/obras">Gerar link de cadastro</LinkBotao> : null} />
-      <Filtros valores={f} />
+      <Filtros valores={f} campos={["busca", "obra", "funcao", "empresa", "situacao", "treino", "cadastro"]} />
       <Cartao>
         {lista.length === 0 ? <Vazio>Nenhum colaborador com esses filtros.</Vazio> : (
           <Tabela cabecalho={["Colaborador", "Função", "Obra", "Treinamentos", "Situação", "Acesso"]}>

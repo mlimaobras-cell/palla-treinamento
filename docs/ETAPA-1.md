@@ -1,6 +1,6 @@
 # Etapa 1 — Base unificada, perfis, organização e seleção de candidatos
 
-Status: implementada e testada no ambiente local. **Não publicada e sem migração em produção** (aguardando autorização).
+Status: implementada e testada; migração aplicada no banco de produção em 30/11/2026 (com autorização). Código aguardando aprovação do PR para publicar.
 
 ## O que entrou
 
@@ -38,7 +38,7 @@ npm run lint && npm run build
 ```
 Usuários fictícios do seed: `admin@palla.teste`, `rh@palla.teste`, `direcao@palla.teste` (senha `Palla@2026`, só local).
 
-## Produção (pendente de autorização)
+## Produção
 
 Script único: `db/producao/etapa-1.sql` (migrações 0012 e 0013 adaptadas ao schema `treinamento`, mais a atualização da visão `legado_funcionarios` com o token do crachá e a nova visão `legado_adm_modelos`). Não há variável de ambiente nova.
 

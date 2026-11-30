@@ -1,5 +1,5 @@
 -- ETAPA 1 — script para o banco de PRODUÇÃO (schema treinamento).
--- NÃO APLICADO. Aplicar somente com autorização explícita do responsável.
+-- Aplicado em produção em 30/11/2026 com autorização do responsável (migração etapa_1_base_unificada).
 -- Ordem: 0012 (estrutura) → 0013 (dados de pessoas, alocações e RLS) → visões legadas.
 SET search_path TO treinamento;
 

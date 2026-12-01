@@ -36,8 +36,8 @@ export async function enviarRelato(ator: Ator, d: { categoria: string; descricao
   const [r] = await db.insert(schema.relatos).values({
     protocolo, obraId: c?.obraId ?? null, categoria: d.categoria, descricao: d.descricao.trim(), anonimo: !d.identificar,
     colaboradorId: d.identificar ? ator.colaboradorId : null, prazoApuracao: new Date(Date.now() + DIAS_APURACAO * 86400_000),
-    // anônimo: guarda só o dia (sem hora), para não cruzar com o registro de entradas na plataforma
-    ...(d.identificar ? {} : { criadoEm: new Date(new Date().toISOString().slice(0, 10) + "T12:00:00Z") }),
+    // anônimo: guarda só o dia (sem hora), para não cruzar com o registro de entradas na plataforma (o dia é o de Brasília)
+    ...(d.identificar ? {} : { criadoEm: new Date(new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10) + "T12:00:00Z") }),
   }).returning();
   // relato anônimo: a auditoria não registra quem enviou
   await auditar(d.identificar ? ator : null, "relato.recebido", "relato", r.id, { categoria: d.categoria, anonimo: !d.identificar });

@@ -217,8 +217,8 @@ async function main() {
   checar("DDS aparece para o colaborador da obra confirmar", (await ddsParaConfirmar(c.id)).some((d) => d.id === ddsId));
   await confirmarPresenca(colab, ddsId);
   await deveFalhar("Presença não é confirmada duas vezes", () => confirmarPresenca(colab, ddsId), "não está disponível");
-  await salvarIndicador(sst, { obraId: obra.id, mes: new Date().toISOString().slice(0, 7), efetivo: 20, horasExtrasMedia: 12.5, faltas: 3 });
-  const painel = await painelMensal(new Date().toISOString().slice(0, 7), obra.id);
+  await salvarIndicador(sst, { obraId: obra.id, mes: new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 7), efetivo: 20, horasExtrasMedia: 12.5, faltas: 3 });
+  const painel = await painelMensal(new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 7), obra.id);
   checar("Painel do mês consolida relatos, escuta, DDS, presença e indicadores", painel.relatosNoMes === 1 && painel.escutas.length === 1 && painel.ddsPsicossocial === 1 && painel.presencas === 1 && painel.indicadores.length === 1);
   await db.delete(schema.relatos).where(eq(schema.relatos.id, rel.id));
   await db.delete(schema.escutas).where(eq(schema.escutas.obraId, obra.id));

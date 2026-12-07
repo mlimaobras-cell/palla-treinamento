@@ -9,6 +9,7 @@ export const TIPO_SIGNATARIO: Record<string, string> = {
   PROFISSIONAL_SST: "Profissional de segurança (assina o PGR)",
   MEDICO_TRABALHO: "Médico do trabalho (assina o PCMSO)",
   RESPONSAVEL_ORGANIZACAO: "Responsável pela organização",
+  INSTRUTOR: "Instrutor de treinamentos (emissão de certificados)",
 };
 const LOGOS = new Map([["image/png", ".png"], ["image/jpeg", ".jpg"], ["image/webp", ".webp"]]);
 const MAX_LOGO = 2 * 1024 * 1024;
@@ -47,7 +48,7 @@ export async function salvarSignatario(
   exigir(ator, "sst.editar");
   if (!TIPO_SIGNATARIO[dados.tipo]) throw new Error("Tipo inválido.");
   if (!dados.nome.trim() || !dados.qualificacao.trim()) throw new Error("Informe nome e qualificação.");
-  if (dados.tipo !== "RESPONSAVEL_ORGANIZACAO" && !dados.registro.trim()) throw new Error("Informe o número de registro profissional (CREA, CRM ou registro no MTE).");
+  if (dados.tipo !== "RESPONSAVEL_ORGANIZACAO" && dados.tipo !== "INSTRUTOR" && !dados.registro.trim()) throw new Error("Informe o número de registro profissional (CREA, CRM ou registro no MTE).");
   if (dados.tipo === "MEDICO_TRABALHO" && !/crm/i.test(`${dados.conselho ?? ""} ${dados.registro}`)) throw new Error("Para o médico do trabalho, informe o CRM.");
   const v = {
     nome: dados.nome.trim(), tipo: dados.tipo, qualificacao: dados.qualificacao.trim(), conselho: dados.conselho || null, registro: dados.registro.trim(),

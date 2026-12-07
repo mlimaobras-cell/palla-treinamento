@@ -28,6 +28,7 @@ export const GRUPOS: GrupoMenu[] = [
     { href: "/admin/resultados", rotulo: "Resultados das provas", icone: "resultados", p: "colaborador.ver" },
   ] },
   { titulo: "Certificação", itens: [
+    { href: "/admin/emissao", rotulo: "Emitir certificados", icone: "certificados", p: "certificado.emitir_livre" },
     { href: "/admin/aprovacoes", rotulo: "Aprovações", icone: "aprovacoes", p: "capacitacao.aprovar" },
     { href: "/admin/certificados", rotulo: "Certificados", icone: "certificados", p: "colaborador.ver" },
   ] },

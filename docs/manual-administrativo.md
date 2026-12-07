@@ -76,6 +76,18 @@ Se um colaborador já liberado ficar amarelo ou vermelho (certificado vencido, A
 - **Reemitir** gera novo número; o anterior fica "Substituído" e a verificação pública aponta para o novo.
 - **Cancelar** invalida o certificado e devolve a matrícula para aprovação.
 
+## 9.1 Emitir certificados (emissão livre)
+
+Menu **Certificação → Emitir certificados** (administrador, SST e responsável técnico). Não depende de aulas, prova on-line, prática registrada nem aprovação.
+
+1. Escolha o colaborador.
+2. Marque os cursos (a lista avisa quando ele já tem certificado válido; emitir de novo deixa o anterior como "Substituído").
+3. Escolha o instrutor, as datas, o local e, se quiser, a nota.
+4. Marque os documentos: certificado de cada curso, avaliação para impressão (com o nome já preenchido), gabarito, carta de anuência à contratante e certificado de proficiência do instrutor.
+5. Clique em **Emitir e gerar documentos**: abre a tela com o PDF completo e um botão para cada documento.
+
+**Instrutores** são cadastrados em **PGR, PCMSO e termos → Quem assina**, com "Assina como: Instrutor de treinamentos" (qualificação = formação; cargo = qualificação como instrutor; registro opcional). A carta de anuência e a proficiência saem com a assinatura do **Responsável pela organização** cadastrado no mesmo lugar.
+
 ## 10. Reprovação
 
 Após o número máximo de tentativas, o curso fica "Reprovado". A SST ou o responsável técnico libera nova avaliação na ficha do colaborador, informando o reforço realizado.

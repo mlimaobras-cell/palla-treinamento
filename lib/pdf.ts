@@ -21,18 +21,18 @@ export type BaseCertificado = {
   status?: "VALIDO" | "CANCELADO" | "SUBSTITUIDO";
 };
 
-const NAVY = rgb(0.11, 0.145, 0.322);
-const AZUL = rgb(0.204, 0.271, 0.604);
-const VERMELHO = rgb(0.776, 0.149, 0.18);
-const TEXTO = rgb(0.24, 0.27, 0.4);
-const CINZA = rgb(0.45, 0.47, 0.56);
-const LINHA = rgb(0.82, 0.84, 0.9);
+export const NAVY = rgb(0.11, 0.145, 0.322);
+export const AZUL = rgb(0.204, 0.271, 0.604);
+export const VERMELHO = rgb(0.776, 0.149, 0.18);
+export const TEXTO = rgb(0.24, 0.27, 0.4);
+export const CINZA = rgb(0.45, 0.47, 0.56);
+export const LINHA = rgb(0.82, 0.84, 0.9);
 const AMBAR_FUNDO = rgb(1, 0.96, 0.85);
 const AMBAR = rgb(0.6, 0.38, 0.0);
 
 const WINANSI_EXTRA = "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ";
 /** pdf-lib com fontes padrão só aceita WinAnsi: troca o que estiver fora. */
-function limpar(s: string) {
+export function limpar(s: string) {
   return s
     .replace(/[→⇒]/g, "->")
     .replace(/≥/g, ">=")
@@ -40,7 +40,7 @@ function limpar(s: string) {
     .replace(/[^\u0000-ÿ]/g, (ch) => (WINANSI_EXTRA.includes(ch) ? ch : "-"));
 }
 
-function quebrar(texto: string, fonte: PDFFont, tamanho: number, largura: number): string[] {
+export function quebrar(texto: string, fonte: PDFFont, tamanho: number, largura: number): string[] {
   const linhas: string[] = [];
   for (const par of limpar(texto).split("\n")) {
     let atual = "";
@@ -56,20 +56,20 @@ function quebrar(texto: string, fonte: PDFFont, tamanho: number, largura: number
   return linhas;
 }
 
-function texto(p: PDFPage, s: string, x: number, y: number, f: PDFFont, t: number, cor = TEXTO, alinhamento: "esq" | "centro" | "dir" = "esq") {
+export function texto(p: PDFPage, s: string, x: number, y: number, f: PDFFont, t: number, cor = TEXTO, alinhamento: "esq" | "centro" | "dir" = "esq") {
   const v = limpar(s);
   const w = f.widthOfTextAtSize(v, t);
   const xx = alinhamento === "centro" ? x - w / 2 : alinhamento === "dir" ? x - w : x;
   p.drawText(v, { x: xx, y, size: t, font: f, color: cor });
 }
 
-function paragrafo(p: PDFPage, s: string, x: number, y: number, largura: number, f: PDFFont, t: number, entre: number, cor = TEXTO, centro = false) {
+export function paragrafo(p: PDFPage, s: string, x: number, y: number, largura: number, f: PDFFont, t: number, entre: number, cor = TEXTO, centro = false) {
   const linhas = quebrar(s, f, t, largura);
   linhas.forEach((l, i) => texto(p, l, centro ? x + largura / 2 : x, y - i * entre, f, t, cor, centro ? "centro" : "esq"));
   return y - linhas.length * entre;
 }
 
-function urlVerificacao(codigo: string) {
+export function urlVerificacao(codigo: string) {
   return `${(process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "")}/verificar/${codigo}`;
 }
 

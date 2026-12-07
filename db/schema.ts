@@ -375,6 +375,8 @@ export type DadosCertificado = {
   praticaPendente: boolean;
   notaAvaliacao: number | null;
   validadeObservacao: string | null;
+  /** Emitido pela tela de emissão livre (sem o fluxo de aulas, prova e aprovação). */
+  emissaoLivre?: boolean;
 };
 
 export const certificados = pgTable("certificados", {

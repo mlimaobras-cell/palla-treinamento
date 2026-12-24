@@ -76,15 +76,29 @@ Se um colaborador já liberado ficar amarelo ou vermelho (certificado vencido, A
 - **Reemitir** gera novo número; o anterior fica "Substituído" e a verificação pública aponta para o novo.
 - **Cancelar** invalida o certificado e devolve a matrícula para aprovação.
 
-## 9.1 Emitir certificados (emissão livre)
+## 9.1 Emitir certificados (treinamento dado fora do Portal)
 
-Menu **Certificação → Emitir certificados** (administrador, SST e responsável técnico). Não depende de aulas, prova on-line, prática registrada nem aprovação.
+Menu **Certificação → Emitir certificados** (administrador, SST e responsável técnico). Serve para treinamento que já foi dado fora do Portal. Não pede aulas nem prova on-line, mas **o certificado só sai com o registro do treinamento realmente dado e o comprovante anexado**.
+
+**Antes do treinamento:** se precisar, desmarque "Certificado", marque "Avaliação para impressão" (e "Gabarito") e imprima a prova já com o nome. Isso não emite certificado.
+
+**Depois do treinamento:**
 
 1. Escolha o colaborador.
 2. Marque os cursos (a lista avisa quando ele já tem certificado válido; emitir de novo deixa o anterior como "Substituído").
-3. Escolha o instrutor, as datas, o local e, se quiser, a nota.
-4. Marque os documentos: certificado de cada curso, avaliação para impressão (com o nome já preenchido), gabarito, carta de anuência à contratante e certificado de proficiência do instrutor.
+3. Registre o treinamento dado:
+   - instrutor que ministrou, início, conclusão, local e como foi dado (presencial, semipresencial ou a distância);
+   - carga horária dada em cada curso;
+   - nota, se houve avaliação (opcional);
+   - comprovante: **lista de presença assinada** ou **avaliação assinada**, em foto ou PDF (até 4 MB no total).
+4. Marque os documentos: certificado de cada curso, avaliação para impressão, gabarito, carta de anuência à contratante e certificado de proficiência do instrutor.
 5. Clique em **Emitir e gerar documentos**: abre a tela com o PDF completo e um botão para cada documento.
+
+O sistema recusa: conclusão com data futura, carga menor que a do curso, horas que não cabem no período, nota abaixo da mínima do curso e emissão sem instrutor, local ou comprovante.
+
+**Onde fica o registro:** o comprovante vai para **Documentos** na ficha do colaborador, como "A conferir". O próprio colaborador não o vê, porque a lista de presença traz dados de outras pessoas. A auditoria guarda datas, carga, local, instrutor e o código (hash) do arquivo.
+
+**Carta de anuência:** só inclui curso com certificado válido, emitido agora ou antes. O instrutor só é citado quando consta em todos os certificados da carta.
 
 **Instrutores** são cadastrados em **PGR, PCMSO e termos → Quem assina**, com "Assina como: Instrutor de treinamentos" (qualificação = formação; cargo = qualificação como instrutor; registro opcional). A carta de anuência e a proficiência saem com a assinatura do **Responsável pela organização** cadastrado no mesmo lugar.
 

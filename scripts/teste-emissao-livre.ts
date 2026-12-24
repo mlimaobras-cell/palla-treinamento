@@ -7,8 +7,9 @@ import { PDFDocument } from "pdf-lib";
 import { db, encerrarDb, schema } from "../db";
 import { cifrarCpf, hashCpf } from "../lib/cripto";
 import type { Ator, Perfil } from "../lib/permissoes";
-import { verificarPublico } from "../lib/servicos/certificacao";
-import { emitirLivre, pdfDoLote } from "../lib/servicos/emissao-livre";
+import { podeAbrirDocumento } from "../lib/servicos/admissao";
+import { reemitirCertificado, verificarPublico } from "../lib/servicos/certificacao";
+import { certificadosParaCarta, emitirLivre, pdfDoLote, type PedidoEmissao } from "../lib/servicos/emissao-livre";
 import { salvarSignatario } from "../lib/servicos/parceiros";
 import { lerParametros, montarParametros } from "../lib/emissao-parametros";
 
@@ -55,19 +56,46 @@ async function main() {
   const comProva = cursos.filter((c) => c.questoes.some((q) => q.ativa)).slice(0, 2);
   const semProva = cursos.find((c) => !c.questoes.length);
   checar("Há cursos com avaliação no catálogo de teste", comProva.length === 2);
-  // curso sem conteúdo aprovado e sem aulas feitas: o fluxo normal bloquearia; a emissão livre não
+  // sem aulas feitas: o fluxo normal bloquearia; a emissão livre aceita, desde que haja o registro do treinamento dado
   const alvo = [...comProva.map((c) => c.id), ...(semProva ? [semProva.id] : [])];
 
   const instId = await salvarSignatario(sst, { nome: "Instrutor Fictício da Silva", tipo: "INSTRUTOR", qualificacao: "Técnico em Segurança do Trabalho", cargo: "Instrutor de trabalho em altura", registro: "" });
   checar("Instrutor cadastrado sem registro profissional", !!instId);
 
-  await negado("RH não emite (sem a permissão)", () => emitirLivre(rh, { colaboradorId: col.id, cursoIds: alvo, instrutorId: instId, dataInicio: new Date(), dataConclusao: new Date(), local: "Obra", nota: null, emitirCertificados: true }));
-  await negado("Instrutor (usuário) não emite", () => emitirLivre(instrutorUsuario, { colaboradorId: col.id, cursoIds: alvo, instrutorId: instId, dataInicio: new Date(), dataConclusao: new Date(), local: "Obra", nota: null, emitirCertificados: true }));
-  await negado("Conclusão antes do início é recusada", () => emitirLivre(admin, { colaboradorId: col.id, cursoIds: alvo, instrutorId: instId, dataInicio: new Date("2026-12-05T12:00:00"), dataConclusao: new Date("2026-12-01T12:00:00"), local: "Obra", nota: null, emitirCertificados: true }));
+  // registro do treinamento realmente dado (fora do Portal)
+  const lista = await PDFDocument.create(); lista.addPage([300, 300]);
+  const parte = { tipo: "application/pdf", bytes: Buffer.from(await lista.save()) };
+  const ini = new Date("2026-12-01T12:00:00"), fim = new Date("2026-12-10T12:00:00");
+  const cursosAlvo = alvo.map((id) => cursos.find((c) => c.id === id)!);
+  const cargas = Object.fromEntries(cursosAlvo.map((c) => [c.id, (c.cargaHoraria ?? 4) + 1]));
+  const pedido: PedidoEmissao = {
+    colaboradorId: col.id, cursoIds: alvo, instrutorId: instId, dataInicio: ini, dataConclusao: fim, local: "Obra de teste — São Paulo/SP",
+    nota: 90, modalidade: "PRESENCIAL", cargas, comprovante: { tipo: "LISTA_PRESENCA", partes: [parte] }, emitirCertificados: true,
+  };
+  const comCarga = cursosAlvo.find((c) => c.cargaHoraria)!;
+  const amanha = new Date(Date.now() + 36 * 3600_000);
 
-  const ini = new Date("2026-12-01T12:00:00"), fim = new Date("2026-12-02T12:00:00");
-  const ids = await emitirLivre(admin, { colaboradorId: col.id, cursoIds: alvo, instrutorId: instId, dataInicio: ini, dataConclusao: fim, local: "Obra de teste — São Paulo/SP", nota: 90, emitirCertificados: true });
-  checar("Um certificado por curso, sem exigir aulas, prova ou aprovação", ids.length === alvo.length, `${ids.length} emitidos`);
+  await negado("RH não emite (sem a permissão)", () => emitirLivre(rh, pedido));
+  await negado("Instrutor (usuário) não emite", () => emitirLivre(instrutorUsuario, pedido));
+  await negado("Sem comprovante é recusado", () => emitirLivre(admin, { ...pedido, comprovante: null }));
+  await negado("Comprovante sem arquivo é recusado", () => emitirLivre(admin, { ...pedido, comprovante: { tipo: "LISTA_PRESENCA", partes: [] } }));
+  await negado("Tipo de comprovante desconhecido é recusado", () => emitirLivre(admin, { ...pedido, comprovante: { tipo: "FOTO", partes: [parte] } }));
+  await negado("Arquivo que não é foto nem PDF é recusado", () => emitirLivre(admin, { ...pedido, comprovante: { tipo: "LISTA_PRESENCA", partes: [{ tipo: "text/plain", bytes: Buffer.from("x") }] } }));
+  await negado("Sem instrutor é recusado", () => emitirLivre(admin, { ...pedido, instrutorId: null }));
+  await negado("Sem local é recusado", () => emitirLivre(admin, { ...pedido, local: "  " }));
+  await negado("Sem carga horária é recusado", () => emitirLivre(admin, { ...pedido, cargas: {} }));
+  await negado("Carga menor que a do curso é recusada", () => emitirLivre(admin, { ...pedido, cargas: { ...cargas, [comCarga.id]: comCarga.cargaHoraria! / 2 } }));
+  await negado("Horas que não cabem no período são recusadas", () => emitirLivre(admin, { ...pedido, cargas: { ...cargas, [comCarga.id]: 500 } }));
+  await negado("Nota abaixo da mínima é recusada", () => emitirLivre(admin, { ...pedido, nota: 10 }));
+  await negado("Conclusão futura é recusada", () => emitirLivre(admin, { ...pedido, dataConclusao: amanha }));
+  await negado("Conclusão antes do início é recusada", () => emitirLivre(admin, { ...pedido, dataInicio: fim, dataConclusao: ini }));
+  await negado("Carta de anuência sem certificado é recusada", () => certificadosParaCarta(col.id, alvo));
+  const docsAntes = await db.query.documentos.findMany({ where: eq(schema.documentos.colaboradorId, col.id) });
+  const matsAntes = await db.query.matriculas.findMany({ where: eq(schema.matriculas.colaboradorId, col.id) });
+  checar("Emissão recusada não deixa matrícula nem documento", docsAntes.length === 0 && matsAntes.length === 0);
+
+  const ids = await emitirLivre(admin, pedido);
+  checar("Com o registro completo, um certificado por curso", ids.length === alvo.length, `${ids.length} emitidos`);
   const certs = await db.query.certificados.findMany({ where: inArray(schema.certificados.id, ids), with: { matricula: true } });
   checar("Matrículas criadas já como CAPACITADO", certs.every((c) => c.matricula.status === "CAPACITADO" && c.matricula.colaboradorId === col.id));
   checar("Instrutor escolhido vai para o certificado", certs.every((c) => c.dadosSnapshot.instrutores[0]?.nome === "Instrutor Fictício da Silva"));
@@ -77,18 +105,31 @@ async function main() {
   checar("Verificação pública encontra o certificado", v?.c.status === "VALIDO");
   const aud = await db.query.auditoria.findMany({ where: and(eq(schema.auditoria.acao, "certificado.emitido_livre"), inArray(schema.auditoria.entidadeId, ids)) });
   checar("Cada emissão registrada na auditoria", aud.length === ids.length);
+  const reg = certs[0].dadosSnapshot.registroTreinamento;
+  const doc = reg && await db.query.documentos.findFirst({ where: eq(schema.documentos.id, reg.comprovanteDocumentoId) });
+  checar("Comprovante arquivado na ficha, a conferir", doc?.colaboradorId === col.id && !!doc.arquivoPath && doc.status === "PENDENTE_CONFERENCIA" && doc.enviadoPorId === admin.id);
+  type Registro = { dataInicio: string; dataConclusao: string; cargaHoraria: number; local: string; instrutor: { nome: string }; comprovante: { tipo: string; documentoId: string; hash: string } };
+  checar("Auditoria guarda data, carga, local, instrutor e comprovante", aud.every((x) => {
+    const d = x.detalhes as { cursoId: string; registro: Registro };
+    return d.registro.dataInicio === "2026-12-01" && d.registro.dataConclusao === "2026-12-10" && d.registro.cargaHoraria === cargas[d.cursoId] && d.registro.local === pedido.local
+      && d.registro.instrutor.nome === "Instrutor Fictício da Silva" && d.registro.comprovante.documentoId === doc?.id && d.registro.comprovante.hash === doc?.hashArquivo;
+  }));
+  checar("Certificado traz a carga realmente dada", certs.every((c) => c.dadosSnapshot.cargaHoraria === cargas[c.matricula.cursoId]));
+  const proprio: Ator = { id: "x", nome: col.nome, perfil: "COLABORADOR", colaboradorId: col.id };
+  checar("Colaborador não abre o comprovante (dados de terceiros); a equipe abre", !(await podeAbrirDocumento(proprio, doc!.id)).ok && (await podeAbrirDocumento(sst, doc!.id)).ok);
 
   // nova emissão do mesmo curso: substitui a anterior
-  const [novo] = await emitirLivre(admin, { colaboradorId: col.id, cursoIds: [alvo[0]], instrutorId: null, dataInicio: ini, dataConclusao: fim, local: "Obra", nota: null, emitirCertificados: true });
+  const [novo] = await emitirLivre(admin, { ...pedido, cursoIds: [alvo[0]], nota: null, comprovante: { tipo: "AVALIACAO_ASSINADA", partes: [parte] } });
   const anterior = await db.query.certificados.findFirst({ where: eq(schema.certificados.id, ids[0]) });
   const n = await db.query.certificados.findFirst({ where: eq(schema.certificados.id, novo) });
   checar("Emitir de novo substitui o anterior", anterior?.status === "SUBSTITUIDO" && n?.substituiId === ids[0]);
-  checar("Sem instrutor também é aceito", n?.dadosSnapshot.instrutores.length === 0);
+  const re = await reemitirCertificado({ ...admin, perfil: "RESPONSAVEL_TECNICO" }, novo, "Correção de teste");
+  checar("Reemissão mantém instrutor, carga e comprovante", re.dadosSnapshot.instrutores[0]?.nome === "Instrutor Fictício da Silva" && re.dadosSnapshot.cargaHoraria === cargas[alvo[0]] && !!re.dadosSnapshot.registroTreinamento && !!re.dadosSnapshot.emissaoLivre);
 
   // documentos
   const lote = { colaboradorId: col.id, cursoIds: alvo, certificadoIds: ids, instrutorId: instId, destinatario: "Contratante Fictícia S.A.", obra: "OBRA-TESTE · Galpão", dataInicio: ini, dataConclusao: fim, local: "Obra de teste" };
   const p = lerParametros(new URLSearchParams(montarParametros({ ...lote, docs: ["certificado", "avaliacao", "gabarito", "anuencia", "proficiencia"] })));
-  checar("Parâmetros do lote vão e voltam pela URL", p.cursoIds.join() === alvo.join() && p.docs.length === 5 && p.dataConclusao?.toISOString().slice(0, 10) === "2026-12-02");
+  checar("Parâmetros do lote vão e voltam pela URL", p.cursoIds.join() === alvo.join() && p.docs.length === 5 && p.dataConclusao?.toISOString().slice(0, 10) === "2026-12-10");
   const tudo = await pdfDoLote(admin, p);
   const so = async (docs: Parameters<typeof pdfDoLote>[1]["docs"]) => pdfDoLote(admin, { ...lote, docs });
   const cert = await so(["certificado"]);
@@ -103,6 +144,10 @@ async function main() {
   checar("Proficiência do instrutor em 1 página", (await paginas(prof)) === 1);
   checar("PDF completo junta tudo", (await paginas(tudo)) === (await paginas(cert)) + (await paginas(aval)) + (await paginas(gab)) + 2);
   await negado("Proficiência sem instrutor é recusada", () => pdfDoLote(admin, { ...lote, instrutorId: null, docs: ["proficiencia"] }));
+  await negado("Carta com curso sem certificado válido é recusada", async () => {
+    const fora = cursos.find((c) => !alvo.includes(c.id))!;
+    await pdfDoLote(admin, { ...lote, cursoIds: [...alvo, fora.id], docs: ["anuencia"] });
+  });
   await negado("RH não gera o PDF do lote", () => pdfDoLote(rh, { ...lote, docs: ["anuencia"] }));
   const outro = (await db.query.colaboradores.findFirst({ where: (c, { ne }) => ne(c.id, col.id) }));
   if (outro) await negado("Certificado de outro colaborador não entra no lote", () => pdfDoLote(admin, { ...lote, colaboradorId: outro.id, docs: ["certificado"] }));

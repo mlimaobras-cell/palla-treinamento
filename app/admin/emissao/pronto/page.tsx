@@ -5,7 +5,7 @@ import { Aviso, Cartao, LinkBotao, Tabela, TituloPagina } from "@/components/ui"
 import { exigirEquipe } from "@/lib/sessao";
 import { fmtData } from "@/lib/formato";
 import { lerParametros, montarParametros } from "@/lib/emissao-parametros";
-import { DOCUMENTOS_LOTE, instrutor } from "@/lib/servicos/emissao-livre";
+import { COMPROVANTES, DOCUMENTOS_LOTE, instrutor } from "@/lib/servicos/emissao-livre";
 
 export const metadata = { title: "Documentos prontos" };
 
@@ -44,13 +44,14 @@ export default async function Pronto({ searchParams }: { searchParams: Promise<R
 
       {certs.length > 0 && (
         <Cartao titulo="Certificados emitidos" className="mt-5">
-          <Tabela cabecalho={["Número", "Curso", "Período", "Validade", "Verificação"]}>
+          <Tabela cabecalho={["Número", "Curso", "Período", "Validade", "Comprovante", "Verificação"]}>
             {certs.map((c) => (
               <tr key={c.id}>
                 <td className="px-5 py-2.5"><a href={`/api/certificados/${c.id}/pdf`} target="_blank" className="font-mono text-xs font-semibold text-palla-azul hover:underline">{c.numero}</a></td>
                 <td className="px-5 text-sm">{c.dadosSnapshot.cursoCodigo} · {c.dadosSnapshot.cursoTitulo}</td>
                 <td className="px-5 text-xs">{fmtData(c.dataInicio)} a {fmtData(c.dataConclusao)}</td>
                 <td className="px-5 text-xs">{c.validoAte ? fmtData(c.validoAte) : "—"}</td>
+                <td className="px-5 text-xs">{c.dadosSnapshot.registroTreinamento ? <a href={`/api/documentos/${c.dadosSnapshot.registroTreinamento.comprovanteDocumentoId}`} target="_blank" className="font-semibold text-palla-azul hover:underline">{COMPROVANTES[c.dadosSnapshot.registroTreinamento.comprovanteTipo]}</a> : "—"}</td>
                 <td className="px-5 font-mono text-xs"><Link href={`/verificar/${c.codigoVerificacao}`} target="_blank" className="text-palla-azul hover:underline">{c.codigoVerificacao}</Link></td>
               </tr>
             ))}

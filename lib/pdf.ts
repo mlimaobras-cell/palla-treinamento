@@ -158,7 +158,8 @@ function paginaCertificado(pdf: PDFDocument, b: BaseCertificado, d: DadosCertifi
       titulo: "Responsável técnico",
       nome: d.responsavelTecnico.nome,
       l1: [d.responsavelTecnico.qualificacao, d.responsavelTecnico.registro].filter(Boolean).join(" · "),
-      l2: b.aprovadoEm ? `Aprovação registrada em ${fmtDataHora(b.aprovadoEm)}` : "",
+      // na emissão livre quem emite pode não ser o responsável técnico: não atribuir a ele uma aprovação que não deu
+      l2: b.aprovadoEm && (!d.emissaoLivre || b.aprovadoPorNome === d.responsavelTecnico.nome) ? `Aprovação registrada em ${fmtDataHora(b.aprovadoEm)}` : "",
     });
   }
   const instr = d.instrutores[0];
@@ -225,7 +226,10 @@ function paginaConteudo(pdf: PDFDocument, b: BaseCertificado, d: DadosCertificad
     ["Carga horária", `${horas(d.cargaHoraria)} (${ORIGEM[d.cargaOrigem]})`],
     ["Modalidade e local", `${MODALIDADE[d.modalidade]} · ${d.local}`],
     ["Período", `${fmtData(b.dataInicio)} a ${fmtData(b.dataConclusao)}`],
-    ["Avaliação", d.notaAvaliacao != null ? `Aproveitamento de ${d.notaAvaliacao}%` : "—"],
+    ["Avaliação", [
+      d.notaAvaliacao != null ? `Aproveitamento de ${d.notaAvaliacao}%` : null,
+      d.registroTreinamento ? `comprovante arquivado: ${d.registroTreinamento.comprovanteTipo === "LISTA_PRESENCA" ? "lista de presença assinada" : "avaliação assinada"}` : null,
+    ].filter(Boolean).join(" · ") || "—"],
     ["Instrutor(es)", d.instrutores.length ? d.instrutores.map((i) => `${i.nome}${i.qualificacao ? ` (${i.qualificacao}${i.registro ? `, ${i.registro}` : ""})` : ""}`).join("; ") : "Curso a distância com tutoria da equipe de SST"],
     ["Responsável técnico", d.responsavelTecnico ? `${d.responsavelTecnico.nome}${d.responsavelTecnico.qualificacao ? `, ${d.responsavelTecnico.qualificacao}` : ""}${d.responsavelTecnico.registro ? `, ${d.responsavelTecnico.registro}` : ""}` : "—"],
     ["Validade e reciclagem", b.validoAte ? `Válido até ${fmtData(b.validoAte)}. ${d.validadeObservacao ?? ""}` : (d.validadeObservacao ?? "A norma não fixa periodicidade; reciclagem conforme NR-1, item 1.7.1.2.")],

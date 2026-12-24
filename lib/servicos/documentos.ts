@@ -11,6 +11,8 @@ const TIPOS_ACEITOS = new Map([
   ["application/pdf", ".pdf"], ["image/jpeg", ".jpg"], ["image/png", ".png"], ["image/webp", ".webp"],
 ]);
 const MAX_BYTES = 10 * 1024 * 1024;
+/** documentos.papelAnexo do comprovante de treinamento (emissão livre). Só a equipe abre: a lista de presença traz dados de outras pessoas. */
+export const PAPEL_COMPROVANTE = "COMPROVANTE_TREINAMENTO";
 
 function pastaBase() {
   return path.resolve(process.env.UPLOAD_DIR ?? "./armazenamento");

@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Formulario } from "@/components/formulario";
 import { Campo, Cartao, Entrada, Selecao } from "@/components/ui";
+import { MODALIDADE } from "@/lib/formato";
+import { reduzirFoto } from "@/lib/reduzir-foto";
 import { emitirLivreAcao } from "./acoes";
 
 export type CursoOpcao = { id: string; codigo: string; titulo: string; norma: string; carga: number | null; questoes: number };
@@ -15,11 +17,12 @@ const DOCS = [
   { id: "certificado", rotulo: "Certificado de cada curso", ajuda: "Emite um certificado novo por curso, com número, QR e código de verificação." },
   { id: "avaliacao", rotulo: "Avaliação para impressão", ajuda: "Prova escrita com o nome do colaborador já preenchido." },
   { id: "gabarito", rotulo: "Gabarito da avaliação", ajuda: "Folha separada para o instrutor corrigir." },
-  { id: "anuencia", rotulo: "Carta de anuência à contratante", ajuda: "Declaração da Palla à contratante, com a lista de treinamentos e certificados." },
+  { id: "anuencia", rotulo: "Carta de anuência à contratante", ajuda: "Declaração da Palla à contratante. Só entram cursos com certificado válido (emitido agora ou antes)." },
   { id: "proficiencia", rotulo: "Certificado de proficiência do instrutor", ajuda: "Declara que o instrutor escolhido é proficiente nos cursos marcados." },
 ];
 
-const hoje = () => new Date().toISOString().slice(0, 10);
+const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+const MAX_ENVIO = 4 * 1024 * 1024; // limite de envio da hospedagem (Netlify), com folga
 const br = (iso: string) => iso.split("-").reverse().join("/");
 
 export function FormEmissao({ colaboradores, cursos, instrutores, contratantes, podeCadastrarInstrutor }: {
@@ -30,6 +33,7 @@ export function FormEmissao({ colaboradores, cursos, instrutores, contratantes, 
   const [marcados, setMarcados] = useState<string[]>([]);
   const [busca, setBusca] = useState("");
   const [docs, setDocs] = useState<string[]>(["certificado"]);
+  const [arquivo, setArquivo] = useState<{ texto: string; erro?: boolean } | null>(null);
   const col = colaboradores.find((c) => c.id === colId);
   const filtrados = useMemo(() => {
     const b = busca.trim().toLowerCase();
@@ -39,8 +43,28 @@ export function FormEmissao({ colaboradores, cursos, instrutores, contratantes, 
   const semProva = marcados.filter((id) => !cursos.find((c) => c.id === id)?.questoes);
   const querCert = docs.includes("certificado");
 
+  /** Reduz as fotos no aparelho e confere o tamanho total antes de deixar enviar. */
+  async function prepararComprovante(entrada: HTMLInputElement) {
+    const lista = Array.from(entrada.files ?? []);
+    setArquivo(null);
+    if (!lista.length) return;
+    try {
+      const prontos = new DataTransfer();
+      for (const f of lista) {
+        prontos.items.add(f.type === "application/pdf" ? f : new File([await reduzirFoto(f)], f.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }));
+      }
+      const total = Array.from(prontos.files).reduce((s, f) => s + f.size, 0);
+      if (total > MAX_ENVIO) throw new Error("Os arquivos passam de 4 MB. Envie menos páginas ou um PDF menor.");
+      entrada.files = prontos.files;
+      setArquivo({ texto: `${lista.length} arquivo(s) pronto(s) para envio.` });
+    } catch (e) {
+      entrada.value = "";
+      setArquivo({ texto: (e as Error).message, erro: true });
+    }
+  }
+
   return (
-    <Formulario acao={emitirLivreAcao} rotulo="Emitir e gerar documentos" className="grid gap-5 xl:grid-cols-[1fr_380px]">
+    <Formulario acao={emitirLivreAcao} rotulo="Emitir e gerar documentos" manterCampos className="grid gap-5 xl:grid-cols-[1fr_380px]">
       <div className="space-y-5">
         <Cartao titulo="1. Colaborador">
           <Campo rotulo="Quem fez o treinamento">
@@ -76,22 +100,61 @@ export function FormEmissao({ colaboradores, cursos, instrutores, contratantes, 
           </ul>
         </Cartao>
 
-        <Cartao titulo="3. Instrutor e realização">
+        <Cartao titulo="3. Treinamento realmente dado">
+          {querCert && <p className="mb-3 text-sm text-tinta-suave">Registre como o treinamento aconteceu. Estes dados saem no certificado e ficam na auditoria.</p>}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Campo rotulo="Instrutor que ministrou" ajuda={podeCadastrarInstrutor ? undefined : "Para cadastrar outro instrutor, fale com a SST."}>
-                <Selecao name="instrutorId" defaultValue={instrutores.length === 1 ? instrutores[0].id : ""}>
-                  <option value="">Sem instrutor no certificado</option>
+                <Selecao name="instrutorId" required={querCert} defaultValue={instrutores.length === 1 ? instrutores[0].id : ""}>
+                  <option value="">Selecione…</option>
                   {instrutores.map((i) => <option key={i.id} value={i.id}>{i.nome}{i.detalhe ? ` — ${i.detalhe}` : ""}</option>)}
                 </Selecao>
               </Campo>
               {podeCadastrarInstrutor && <Link href="/admin/sst/responsaveis" className="mt-1 inline-block text-xs font-semibold text-palla-azul">Cadastrar ou editar instrutores</Link>}
             </div>
-            <Campo rotulo="Início"><Entrada type="date" name="dataInicio" defaultValue={hoje()} required={querCert} /></Campo>
-            <Campo rotulo="Conclusão"><Entrada type="date" name="dataConclusao" defaultValue={hoje()} required={querCert} /></Campo>
+            <Campo rotulo="Início"><Entrada type="date" name="dataInicio" max={querCert ? hoje() : undefined} required={querCert} /></Campo>
+            <Campo rotulo="Conclusão"><Entrada type="date" name="dataConclusao" max={querCert ? hoje() : undefined} required={querCert} /></Campo>
             <Campo rotulo="Local de realização"><Entrada name="local" placeholder="Ex.: Obra GTIS Campus JK — São Paulo/SP" required={querCert} /></Campo>
-            <Campo rotulo="Nota da avaliação (opcional)" ajuda="De 0 a 100. Aparece no verso do certificado."><Entrada name="nota" inputMode="decimal" placeholder="Ex.: 90" /></Campo>
+            {querCert && (
+              <>
+                <Campo rotulo="Como foi dado"><Selecao name="modalidade" defaultValue="PRESENCIAL">{Object.entries(MODALIDADE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Selecao></Campo>
+                <Campo rotulo="Nota da avaliação (opcional)" ajuda="De 0 a 100. Aparece no verso do certificado."><Entrada name="nota" inputMode="decimal" placeholder="Ex.: 90" /></Campo>
+              </>
+            )}
           </div>
+          {querCert && (
+            <>
+              <fieldset className="mt-5 border-t border-linha pt-4">
+                <legend className="sr-only">Carga horária dada</legend>
+                <p className="mb-2 text-sm font-medium">Carga horária dada em cada curso</p>
+                {marcados.length === 0 ? <p className="text-xs text-tinta-suave">Marque os cursos no passo 2.</p> : (
+                  <ul className="space-y-2">
+                    {marcados.map((id) => cursos.find((c) => c.id === id)).filter((c) => c !== undefined).map((c) => (
+                      <li key={c.id}>
+                        <label className="flex items-center justify-between gap-3 text-sm">
+                          <span>{c.codigo} · {c.titulo}{c.carga != null && <span className="block text-xs text-tinta-suave">mínimo do curso: {String(c.carga).replace(".", ",")} h</span>}</span>
+                          <span className="flex items-center gap-2"><Entrada name={`carga_${c.id}`} inputMode="decimal" required className="w-20 text-right" /> h</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </fieldset>
+              <div className="mt-5 grid gap-4 border-t border-linha pt-4 sm:grid-cols-2">
+                <Campo rotulo="Comprovante">
+                  <Selecao name="comprovanteTipo" defaultValue="" required>
+                    <option value="" disabled>Selecione…</option>
+                    <option value="LISTA_PRESENCA">Lista de presença assinada</option>
+                    <option value="AVALIACAO_ASSINADA">Avaliação assinada</option>
+                  </Selecao>
+                </Campo>
+                <Campo rotulo="Arquivo do comprovante" ajuda="Fotos (JPG/PNG) ou PDF, até 4 MB no total. Fica na ficha do colaborador, só para a equipe.">
+                  <input type="file" name="comprovante" multiple accept="image/jpeg,image/png,application/pdf" className="text-sm" required onChange={(e) => prepararComprovante(e.currentTarget)} />
+                </Campo>
+                {arquivo && <p role="status" className={`text-xs sm:col-span-2 ${arquivo.erro ? "text-red-700" : "text-tinta-suave"}`}>{arquivo.texto}</p>}
+              </div>
+            </>
+          )}
         </Cartao>
       </div>
 
@@ -121,7 +184,7 @@ export function FormEmissao({ colaboradores, cursos, instrutores, contratantes, 
             </div>
           </Cartao>
         )}
-        <p className="text-xs text-tinta-suave">Ao concluir, abre a tela com o PDF único para imprimir. Cada emissão fica registrada na auditoria e aparece em Certificados.</p>
+        <p className="text-xs text-tinta-suave">Ao concluir, abre a tela com o PDF único para imprimir. Cada emissão fica registrada na auditoria, com o comprovante, e aparece em Certificados.</p>
       </div>
     </Formulario>
   );

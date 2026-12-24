@@ -42,7 +42,7 @@ export default async function Emissao() {
     <>
       <TituloPagina
         titulo="Emissão de certificados"
-        subtitulo="Escolha o colaborador, marque os cursos e o instrutor e gere tudo de uma vez: certificados, avaliação para impressão, carta de anuência à contratante e certificado de proficiência do instrutor. Não depende de aulas, prova on-line nem aprovação prévia."
+        subtitulo="Escolha o colaborador, marque os cursos e o instrutor e gere tudo de uma vez: certificados, avaliação para impressão, carta de anuência à contratante e certificado de proficiência do instrutor. Para treinamento dado fora do Portal: o certificado só sai com o registro do que foi dado e o comprovante anexado."
       />
       {instrutores.length === 0 && (
         <div className="mb-5">

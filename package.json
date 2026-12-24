@@ -17,6 +17,7 @@
     "test:etapa2": "tsx scripts/teste-etapa2.ts",
     "test:etapa3": "tsx scripts/teste-etapa3.ts",
     "test:etapa4": "tsx scripts/teste-etapa4.ts",
+    "test:gd4": "tsx scripts/teste-gd4.ts",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
@@ -31,6 +32,7 @@
     "react-dom": "^19.3.0",
     "server-only": "^0.0.1",
     "web-push": "^3.6.7",
+    "write-excel-file": "^4.1.23",
     "zod": "^4.6.5"
   },
   "devDependencies": {
@@ -45,6 +47,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/web-push": "^3.6.4",
     "drizzle-kit": "^0.31.11",
+    "fflate": "^0.8.4",
     "lucide-static": "^0.460.0",
     "playwright": "^1.64.0",
     "postcss": "^8.5.29",

@@ -87,3 +87,10 @@ Na ficha do colaborador, registre **Afastado desde**. Retorno após mais de 180 
 ## 12. Auditoria
 
 **Auditoria** lista login, cadastro, matrículas, avaliações, práticas, emissões, cancelamentos, conferências, liberações e acessos a documentos.
+
+## 13. Exportar para o GD4 (administração e RH)
+
+**Pessoas → Exportar para o GD4.** Escolha a obra e baixe a planilha em Excel. Ela traz os dados que o Portal já tem; o que falta sai em branco, para completar à mão. A aba **Leia-me** explica cada coluna e cada resposta (Sim, Não, N/A, Vencido).
+
+- A planilha leva CPF: guarde e envie só a quem precisa. Cada exportação fica na auditoria.
+- Para mudar a lista de documentos, edite `DOCUMENTOS_GD4` em `lib/gd4-modelo.ts`.

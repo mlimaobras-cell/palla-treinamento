@@ -17,6 +17,7 @@ export const GRUPOS: GrupoMenu[] = [
     { href: "/admin/obras", rotulo: "Obras e convites", icone: "obras", p: "obra.gerir" },
     { href: "/admin/organizacao", rotulo: "Unidades e equipes", icone: "unidade", p: "obra.gerir" },
     { href: "/admin/importar", rotulo: "Importar pastas", icone: "importar", p: "colaborador.cadastrar" },
+    { href: "/admin/gd4", rotulo: "Exportar para o GD4", icone: "arquivo", p: "admissao.gerir" },
     { href: "/admin/acessos", rotulo: "Acessos e avisos", icone: "acessos", p: "colaborador.ver" },
   ] },
   { titulo: "Treinamentos", itens: [

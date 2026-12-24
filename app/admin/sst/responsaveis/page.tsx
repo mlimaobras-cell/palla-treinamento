@@ -34,7 +34,7 @@ export default async function Responsaveis() {
                 <li key={s.id} className={`rounded-lg border border-linha p-3 text-sm ${s.ativo ? "" : "opacity-60"}`}>
                   <div className="flex items-start justify-between gap-2">
                     <span><span className="font-medium">{s.nome}</span><span className="block text-xs text-tinta-suave">{s.qualificacao}{registroCompleto(s) && ` · ${registroCompleto(s)}`}{s.cargo && ` · ${s.cargo}`}{s.parceiroId && ` · ${parceiros.find((p) => p.id === s.parceiroId)?.nome ?? ""}`}</span></span>
-                    <Selo cor={s.tipo === "MEDICO_TRABALHO" ? "verde" : s.tipo === "PROFISSIONAL_SST" ? "azul" : "cinza"}>{s.tipo === "MEDICO_TRABALHO" ? "PCMSO" : s.tipo === "PROFISSIONAL_SST" ? "PGR" : "Empresa"}</Selo>
+                    <Selo cor={s.tipo === "MEDICO_TRABALHO" ? "verde" : s.tipo === "PROFISSIONAL_SST" ? "azul" : s.tipo === "INSTRUTOR" ? "amarelo" : "cinza"}>{s.tipo === "MEDICO_TRABALHO" ? "PCMSO" : s.tipo === "PROFISSIONAL_SST" ? "PGR" : s.tipo === "INSTRUTOR" ? "Instrutor" : "Empresa"}</Selo>
                   </div>
                   {editar && <details className="mt-2"><summary className="cursor-pointer text-xs font-semibold text-palla-azul">Editar</summary><FormSignatario s={s} parceiros={parceiros} /></details>}
                 </li>
@@ -72,13 +72,13 @@ function FormSignatario({ s, parceiros }: { s?: Signatario; parceiros: Parceiro[
     <Formulario acao={salvarSignatarioAcao.bind(null, s?.id ?? null)} rotulo={s ? "Salvar" : "Cadastrar"} variante={s ? "secundario" : "primario"} className="mt-3 grid gap-3 sm:grid-cols-2" limparAoConcluir={!s}>
       <div className="sm:col-span-2"><Campo rotulo="Assina como"><Selecao name="tipo" defaultValue={s?.tipo ?? "PROFISSIONAL_SST"}>{Object.entries(TIPO_SIGNATARIO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Selecao></Campo></div>
       <div className="sm:col-span-2"><Campo rotulo="Nome completo"><Entrada name="nome" defaultValue={s?.nome} required /></Campo></div>
-      <Campo rotulo="Qualificação" ajuda="Ex.: Engenheiro de Segurança do Trabalho; Médico do Trabalho; Diretor."><Entrada name="qualificacao" defaultValue={s?.qualificacao} required /></Campo>
-      <Campo rotulo="Cargo (opcional)"><Entrada name="cargo" defaultValue={s?.cargo ?? ""} /></Campo>
+      <Campo rotulo="Qualificação" ajuda="Ex.: Engenheiro de Segurança do Trabalho; Médico do Trabalho; Diretor. Para instrutor: a formação (ex.: Técnico em Segurança do Trabalho)."><Entrada name="qualificacao" defaultValue={s?.qualificacao} required /></Campo>
+      <Campo rotulo="Cargo (opcional)" ajuda="Para instrutor: a qualificação como instrutor (ex.: Instrutor de trabalho em altura)."><Entrada name="cargo" defaultValue={s?.cargo ?? ""} /></Campo>
       <div className="grid grid-cols-[1fr_70px] gap-2">
         <Campo rotulo="Conselho / órgão"><Entrada name="conselho" defaultValue={s?.conselho ?? ""} placeholder="CREA, CRM, MTE" /></Campo>
         <Campo rotulo="UF"><Entrada name="uf" defaultValue={s?.uf ?? ""} maxLength={2} placeholder="SP" /></Campo>
       </div>
-      <Campo rotulo="Número do registro" ajuda="Obrigatório para quem assina PGR ou PCMSO."><Entrada name="registro" defaultValue={s?.registro} /></Campo>
+      <Campo rotulo="Número do registro" ajuda="Obrigatório para quem assina PGR ou PCMSO; opcional para instrutor."><Entrada name="registro" defaultValue={s?.registro} /></Campo>
       <Campo rotulo="Empresa (opcional)"><Selecao name="parceiroId" defaultValue={s?.parceiroId ?? ""}><option value="">Palla / autônomo</option>{parceiros.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</Selecao></Campo>
       <Campo rotulo="E-mail"><Entrada type="email" name="email" defaultValue={s?.email ?? ""} /></Campo>
       <Campo rotulo="Telefone"><Entrada name="telefone" defaultValue={s?.telefone ?? ""} /></Campo>

@@ -87,6 +87,8 @@ export async function podeAbrirDocumento(ator: Ator, documentoId: string) {
   }
   // via assinada de certificado: a equipe com acesso a documentos, ou o próprio funcionário
   if (d.tipo === "CERTIFICADO_ASSINADO" && ator.perfil !== "COLABORADOR") return { d, ok: pode(ator, "documento.ver") || pode(ator, "capacitacao.aprovar") || pode(ator, "turma.gerir") };
+  // comprovante de treinamento (lista de presença): traz nome e assinatura de outras pessoas, só a equipe abre
+  if (d.papelAnexo === "COMPROVANTE_TREINAMENTO") return { d, ok: ator.perfil !== "COLABORADOR" && (pode(ator, "documento.ver") || pode(ator, "certificado.emitir_livre")) };
   if (ator.perfil === "COLABORADOR") return { d, ok: !!d.colaboradorId && d.colaboradorId === ator.colaboradorId };
   // ASO: categoria restrita (RH e SST). A liderança e os demais perfis veem só "apto para a função: sim/não".
   if (d.tipo === "ASO") return { d, ok: pode(ator, "admissao.gerir") || pode(ator, "sst.editar") };

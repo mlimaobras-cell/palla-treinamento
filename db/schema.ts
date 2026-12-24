@@ -375,6 +375,10 @@ export type DadosCertificado = {
   praticaPendente: boolean;
   notaAvaliacao: number | null;
   validadeObservacao: string | null;
+  /** Emitido pela tela de emissão livre (sem o fluxo de aulas, prova e aprovação). */
+  emissaoLivre?: boolean;
+  /** Treinamento dado fora do Portal: o comprovante que sustenta a emissão livre (arquivo em documentos). */
+  registroTreinamento?: { comprovanteTipo: "LISTA_PRESENCA" | "AVALIACAO_ASSINADA"; comprovanteDocumentoId: string; comprovanteHash: string; registradoPor: string };
 };
 
 export const certificados = pgTable("certificados", {

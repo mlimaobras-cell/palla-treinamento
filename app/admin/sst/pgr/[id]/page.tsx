@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { Formulario } from "@/components/formulario";
 import { AreaTexto, Aviso, Campo, Cartao, Entrada, LinkBotao, Selecao, Selo, TituloPagina, Vazio } from "@/components/ui";
@@ -29,7 +29,7 @@ export default async function Pgr({ params }: { params: Promise<{ id: string }> 
     db.query.funcoes.findMany({ orderBy: (f, { asc }) => asc(f.ordem) }),
     db.query.ambientesBiblioteca.findMany({ orderBy: (x, { asc }) => asc(x.ordem), with: { perigos: { columns: { id: true } } } }),
     db.query.pgrs.findMany({ where: p.obraId ? eq(schema.pgrs.obraId, p.obraId) : isNull(schema.pgrs.obraId), orderBy: (x, { desc }) => desc(x.criadoEm) }),
-    db.query.signatarios.findMany({ where: eq(schema.signatarios.ativo, true), orderBy: (x, { asc }) => asc(x.nome) }),
+    db.query.signatarios.findMany({ where: and(eq(schema.signatarios.ativo, true), ne(schema.signatarios.tipo, "INSTRUTOR")), orderBy: (x, { asc }) => asc(x.nome) }),
     db.query.parceiros.findMany({ where: eq(schema.parceiros.ativo, true), orderBy: (x, { asc }) => asc(x.nome) }),
   ]);
   const profissionais = signatarios.filter((x) => x.tipo === "PROFISSIONAL_SST");

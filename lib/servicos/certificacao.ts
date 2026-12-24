@@ -231,7 +231,12 @@ export async function reemitirCertificado(ator: Ator, certId: string, motivo: st
   const antigo = await db.query.certificados.findFirst({ where: eq(schema.certificados.id, certId) });
   if (!antigo || antigo.status !== "VALIDO" || antigo.tipo !== "INTEGRAL") throw new Error("Só certificados integrais válidos podem ser reemitidos.");
   const m = await carregar(antigo.matriculaId);
-  const dados = { ...montarDados(m, false), local: antigo.local };
+  // emissão livre: instrutor, carga, nota e comprovante vêm do registro do treinamento dado, não do fluxo do Portal
+  const s = antigo.dadosSnapshot;
+  const registro = s.emissaoLivre
+    ? { emissaoLivre: true, registroTreinamento: s.registroTreinamento, instrutores: s.instrutores, cargaHoraria: s.cargaHoraria, modalidade: s.modalidade, notaAvaliacao: s.notaAvaliacao }
+    : {};
+  const dados = { ...montarDados(m, false), ...registro, local: antigo.local };
   const agora = new Date();
   const numero = await proximoNumero("PALLA");
   const codigo = await codigoUnico();

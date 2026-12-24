@@ -5,6 +5,7 @@ import { Formulario } from "@/components/formulario";
 import { Campo, Cartao, Entrada, LinkBotao, Selecao, Selo, Vazio } from "@/components/ui";
 import { dossieAdmissional, termosDoColaborador } from "@/lib/servicos/admissao";
 import { ddsParaConfirmar } from "@/lib/servicos/psicossocial";
+import { PAPEL_COMPROVANTE } from "@/lib/servicos/documentos";
 import { fmtData, TIPO_DOC } from "@/lib/formato";
 import { exigirColaborador } from "@/lib/sessao";
 import { confirmarPresencaAcao, enviarDocumentoAcao, enviarItemAdmissionalAcao } from "../acoes";
@@ -18,10 +19,10 @@ export const metadata = { title: "Meus documentos" };
 
 export default async function Documentos() {
   const a = await exigirColaborador();
-  const docs = await db.query.documentos.findMany({
+  const docs = (await db.query.documentos.findMany({
     where: and(eq(schema.documentos.colaboradorId, a.colaboradorId!), ne(schema.documentos.tipo, "ADMISSIONAL")),
     orderBy: desc(schema.documentos.enviadoEm),
-  });
+  })).filter((d) => d.papelAnexo !== PAPEL_COMPROVANTE);
   const [dossie, termos] = await Promise.all([dossieAdmissional(a.colaboradorId!), termosDoColaborador(a.colaboradorId!)]);
   const termosPend = termos.filter((t) => t.situacao !== "ASSINADO");
   const ddsPend = await ddsParaConfirmar(a.colaboradorId!);
